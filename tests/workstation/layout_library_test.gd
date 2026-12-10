@@ -190,12 +190,16 @@ func test_rails_survive_relaunch_whether_empty_or_holding_tabs() -> void:
 func test_loading_refuses_invalid_rails() -> void:
 	var root := {"panels": ["Characters"]}
 	_write_data({"saved": {
-		"Valid": {"root": root, "rails": {"left": {"panels": []}, "right": {"panels": ["Shop"]}}},
+		"Valid": {"root": root, "rails": {"left": {"panels": []}, "right": {"panels": ["Shop"]}}, "rail_widths": {"left": 240}},
 		"Not a dictionary": {"root": root, "rails": "Shop"},
 		"Unknown side": {"root": root, "rails": {"top": {"panels": ["Shop"]}}},
 		"Invalid area": {"root": root, "rails": {"left": {"panels": "Shop"}}},
 		"In the centre and a rail": {"root": root, "rails": {"left": {"panels": ["Characters"]}}},
 		"In both rails": {"root": root, "rails": {"left": {"panels": ["Shop"]}, "right": {"panels": ["Shop"]}}},
+		"Widths not a dictionary": {"root": root, "rail_widths": 200},
+		"Width of an unknown side": {"root": root, "rail_widths": {"top": 200}},
+		"Negative width": {"root": root, "rail_widths": {"left": -10}},
+		"Fractional width": {"root": root, "rail_widths": {"right": 200.5}},
 	}})
 	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
 	assert_array(read.get_names()).contains_exactly([DockPresets.DEFAULT_NAME, "Valid"])

@@ -6,6 +6,8 @@ const RAIL_KEYS: Dictionary[Side, String] = {SIDE_LEFT: "left", SIDE_RIGHT: "rig
 
 var root: DockArea = DockGroup.new()
 var rail_roots: Dictionary[Side, DockArea] = {SIDE_LEFT: DockGroup.new(), SIDE_RIGHT: DockGroup.new()}
+# Zero for a rail at its minimum width.
+var rail_widths: Dictionary[Side, int] = {SIDE_LEFT: 0, SIDE_RIGHT: 0}
 # Null when no group is maximised.
 var maximised_group: DockGroup
 
@@ -14,8 +16,10 @@ static func create_from_dictionary(data: Dictionary) -> DockLayout:
 	var layout := DockLayout.new()
 	layout.root = _create_area(data.get("root", {}))
 	var rails_data: Dictionary = data.get("rails", {})
+	var widths_data: Dictionary = data.get("rail_widths", {})
 	for side in RAIL_KEYS:
 		layout.rail_roots[side] = _create_area(rails_data.get(RAIL_KEYS[side], {}))
+		layout.rail_widths[side] = int(widths_data.get(RAIL_KEYS[side], 0))
 	var groups := layout.get_center_groups()
 	var maximised_index := int(data.get("maximised", -1))
 	if maximised_index >= 0 and maximised_index < groups.size():
@@ -103,12 +107,24 @@ static func _add_groups(area: DockArea, groups: Array[DockGroup]) -> void:
 
 func to_dictionary() -> Dictionary:
 	var maximised_index := get_center_groups().find(maximised_group)
-	return {"root": _get_area_data(root, true), "rails": _get_rails_data(true), "maximised": maximised_index}
+	return {
+		"root": _get_area_data(root, true),
+		"rails": _get_rails_data(true),
+		"rail_widths": _get_rail_widths_data(),
+		"maximised": maximised_index,
+	}
 
 
 # What a saved layout is compared on: its splits and groups, without which tabs are current or which group is maximised.
 func get_arrangement() -> Dictionary:
-	return {"root": _get_area_data(root, false), "rails": _get_rails_data(false)}
+	return {"root": _get_area_data(root, false), "rails": _get_rails_data(false), "rail_widths": _get_rail_widths_data()}
+
+
+func _get_rail_widths_data() -> Dictionary:
+	var data := {}
+	for side in RAIL_KEYS:
+		data[RAIL_KEYS[side]] = rail_widths[side]
+	return data
 
 
 func _get_rails_data(has_current_tabs: bool) -> Dictionary:

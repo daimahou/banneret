@@ -127,7 +127,8 @@ static func _is_layout_data(data: Variant) -> bool:
 	if not data is Dictionary or not _is_integer(data.get("maximised", -1)):
 		return false
 	var seen_panels: Dictionary[String, bool] = {}
-	return _is_area_data(data.get("root"), seen_panels) and _is_rails_data(data.get("rails", {}), seen_panels)
+	var has_valid_rails := _is_rails_data(data.get("rails", {}), seen_panels) and _is_rail_widths_data(data.get("rail_widths", {}))
+	return _is_area_data(data.get("root"), seen_panels) and has_valid_rails
 
 
 static func _is_rails_data(rails: Variant, seen_panels: Dictionary[String, bool]) -> bool:
@@ -135,6 +136,16 @@ static func _is_rails_data(rails: Variant, seen_panels: Dictionary[String, bool]
 		return false
 	for rail_key: Variant in rails:
 		if rail_key not in DockLayout.RAIL_KEYS.values() or not _is_area_data(rails[rail_key], seen_panels):
+			return false
+	return true
+
+
+static func _is_rail_widths_data(widths: Variant) -> bool:
+	if not widths is Dictionary:
+		return false
+	for rail_key: Variant in widths:
+		var width: Variant = widths[rail_key]
+		if rail_key not in DockLayout.RAIL_KEYS.values() or not _is_integer(width) or width < 0:
 			return false
 	return true
 

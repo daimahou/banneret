@@ -20,6 +20,7 @@ var _rail_views: Dictionary[Side, Control] = {}
 
 @onready var _center: MarginContainer = %Center
 @onready var _rails: Dictionary[Side, Rail] = {SIDE_LEFT: %LeftRail, SIDE_RIGHT: %RightRail}
+@onready var _rail_splits: Dictionary[Side, SplitContainer] = {SIDE_LEFT: %LeftRailSplit, SIDE_RIGHT: %RightRailSplit}
 
 
 func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
@@ -35,11 +36,15 @@ func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
 	_drop_overlay.tab_dropped.connect(_drop_tab)
 	for side in _rails:
 		_rails[side].visibility_changed.connect(_show_rail_panels.bind(side))
+		_rail_splits[side].drag_ended.connect(_store_rail_width.bind(side))
 
 
 func apply_layout(layout: DockLayout) -> void:
 	layout.keep_panels(_panels.keys())
 	_layout = layout
+	for side in _rail_splits:
+		var offset := layout.rail_widths[side] * _get_rail_offset_sign(side)
+		_rail_splits[side].split_offsets = PackedInt32Array([offset])
 	_rebuild()
 
 
@@ -197,6 +202,16 @@ func _create_drop_target(group_view: DockGroupView, group_rect: Rect2, point: Ve
 		target.side = edge_side as Side
 		target.rect = DockDropTarget.get_half(group_rect, target.side)
 	return target
+
+
+func _get_rail_offset_sign(side: Side) -> int:
+	return 1 if side == SIDE_LEFT else -1
+
+
+func _store_rail_width(side: Side) -> void:
+	var offset := _rail_splits[side].split_offsets[0]
+	_layout.rail_widths[side] = maxi(0, offset * _get_rail_offset_sign(side))
+	layout_changed.emit()
 
 
 func _store_split_offsets(split: DockSplit, split_view: SplitContainer) -> void:

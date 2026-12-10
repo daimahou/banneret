@@ -11,22 +11,28 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_dock")
 
-[node name="Workstation" type="HSplitContainer" parent="."]
+[node name="LeftRailSplit" type="HSplitContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="LeftRail" type="MarginContainer" parent="Workstation"]
+[node name="LeftRail" type="MarginContainer" parent="LeftRailSplit"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 script = ExtResource("2_rail")
 collapse_text = "«"
 
-[node name="Center" type="MarginContainer" parent="Workstation"]
+[node name="RightRailSplit" type="HSplitContainer" parent="LeftRailSplit"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="RightRail" type="MarginContainer" parent="Workstation"]
+[node name="Center" type="MarginContainer" parent="LeftRailSplit/RightRailSplit"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightRail" type="MarginContainer" parent="LeftRailSplit/RightRailSplit"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 0)
 layout_mode = 2

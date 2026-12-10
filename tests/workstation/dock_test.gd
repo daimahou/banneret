@@ -215,6 +215,46 @@ func test_opening_a_panel_from_a_rail_menu_puts_it_in_the_rail() -> void:
 	assert_bool((dock.find_child("Shop", true, false) as Control).is_visible_in_tree()).is_true()
 
 
+func test_rail_widths_survive_switching_layouts_and_relaunching() -> void:
+	var temp_dir := DirAccess.create_temp("banneret-rail-widths")
+	var path := temp_dir.get_current_dir().path_join("layouts.json")
+	var dock := _create_dock()
+	var library := LayoutLibrary.new(PANEL_NAMES)
+	dock.apply_layout(library.working)
+	var change_count: Array[int] = [0]
+	dock.layout_changed.connect(func() -> void: change_count[0] += 1)
+	_resize_rail(dock, SIDE_LEFT, 240)
+	_resize_rail(dock, SIDE_RIGHT, -300)
+	assert_int(change_count[0]).is_equal(2)
+	assert_int(library.working.rail_widths[SIDE_LEFT]).is_equal(240)
+	assert_int(library.working.rail_widths[SIDE_RIGHT]).is_equal(300)
+	assert_bool(library.is_modified()).is_true()
+	library.save_as("Wide rails")
+	library.choose(DockPresets.DEFAULT_NAME)
+	dock.apply_layout(library.working)
+	assert_int(_rail_split(dock, SIDE_LEFT).split_offsets[0]).is_equal(0)
+	library.choose("Wide rails")
+	dock.apply_layout(library.working)
+	assert_int(_rail_split(dock, SIDE_LEFT).split_offsets[0]).is_equal(240)
+	assert_int(_rail_split(dock, SIDE_RIGHT).split_offsets[0]).is_equal(-300)
+	assert_int(library.write_file(path)).is_equal(OK)
+
+	var relaunched := _create_dock()
+	relaunched.apply_layout(LayoutLibrary.read_file(path, PANEL_NAMES).working)
+	assert_int(_rail_split(relaunched, SIDE_LEFT).split_offsets[0]).is_equal(240)
+	assert_int(_rail_split(relaunched, SIDE_RIGHT).split_offsets[0]).is_equal(-300)
+
+
+func _resize_rail(dock: Dock, side: Side, offset: int) -> void:
+	var split := _rail_split(dock, side)
+	split.split_offsets = PackedInt32Array([offset])
+	split.drag_ended.emit()
+
+
+func _rail_split(dock: Dock, side: Side) -> SplitContainer:
+	return dock.get_node("%LeftRailSplit" if side == SIDE_LEFT else "%RightRailSplit")
+
+
 func _find_group_views(parent: Node) -> Array[DockGroupView]:
 	var group_views: Array[DockGroupView] = []
 	group_views.assign(parent.find_children("*", "DockGroupView", true, false))
