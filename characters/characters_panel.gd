@@ -29,7 +29,6 @@ func show_characters(characters: Characters) -> void:
 func _add_row(character: Character) -> TreeItem:
 	var row := _tree.create_item()
 	row.set_text(0, character.name)
-	row.set_editable(0, true)
 	row.set_metadata(0, character)
 	return row
 
