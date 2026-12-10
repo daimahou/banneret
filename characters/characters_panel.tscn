@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://characters/characters_panel.gd" id="1_script"]
+
+[node name="CharactersPanel" type="VBoxContainer"]
+script = ExtResource("1_script")
+
+[node name="Tree" type="Tree" parent="."]
+unique_name_in_owner = true
+size_flags_vertical = 3
+hide_root = true
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+
+[node name="CreateButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+text = "Create"
+
+[node name="DeleteButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+disabled = true
+text = "Delete"
+
+[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Delete character"
