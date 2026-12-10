@@ -42,7 +42,9 @@ func test_opening_an_inactive_tab_selects_it_without_duplicating_it() -> void:
 
 
 func test_rebuilding_the_dock_keeps_the_registered_panel() -> void:
+	var temp_dir := DirAccess.create_temp("banneret-dock-test")
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
+	main.set("layouts_path", temp_dir.get_current_dir().path_join("layouts.json"))
 	add_child(main)
 	var dock := main.get_node("%Dock") as Dock
 	var shop := dock.find_child("Shop", true, false) as Control

@@ -5,10 +5,13 @@ var _stats: Rail
 var _inspector: Rail
 var _show_stats: Button
 var _show_inspector: Button
+var _temp_dir: DirAccess
 
 
 func before_test() -> void:
+	_temp_dir = DirAccess.create_temp("banneret-rail-test")
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
+	main.set("layouts_path", _temp_dir.get_current_dir().path_join("layouts.json"))
 	add_child(main)
 	_dock = main.get_node("%Dock")
 	_stats = main.get_node("%StatsRail")
