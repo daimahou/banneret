@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://workstation/dock_group_view.gd" id="1_script"]
+[ext_resource type="Script" path="res://workstation/dock_panel_slot.gd" id="2_slot"]
+
+[node name="DockGroupView" type="PanelContainer"]
+theme_type_variation = &"DockFrame"
+script = ExtResource("1_script")
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Header" type="PanelContainer" parent="Column"]
+layout_mode = 2
+theme_type_variation = &"DockHeader"
+
+[node name="Row" type="HBoxContainer" parent="Column/Header"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="TabBar" type="TabBar" parent="Column/Header/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+clip_tabs = false
+tab_close_display_policy = 1
+
+[node name="OpenButton" type="MenuButton" parent="Column/Header/Row"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Open panel"
+text = "+"
+
+[node name="OptionsButton" type="MenuButton" parent="Column/Header/Row"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Panel options"
+text = "⋯"
+
+[node name="MaximiseButton" type="Button" parent="Column/Header/Row"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Maximise"
+text = "⤢"
+flat = true
+
+[node name="Slot" type="Control" parent="Column"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+script = ExtResource("2_slot")
