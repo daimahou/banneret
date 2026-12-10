@@ -16,11 +16,16 @@ var _characters: Characters
 
 func _ready() -> void:
 	_characters = Characters.read_file(characters_path)
+	if _characters.replace_invalid_uids():
+		_write_characters()
 	_characters.changed.connect(_write_characters)
 	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
 	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
 	_dock.initialize_panels(panels)
 	characters_panel.show_characters(_characters)
+	characters_panel.create_requested.connect(_characters.create)
+	characters_panel.rename_requested.connect(_characters.rename)
+	characters_panel.delete_requested.connect(_characters.delete)
 	_connect_rail(_dock.get_rail(SIDE_LEFT), _left_rail_button)
 	_connect_rail(_dock.get_rail(SIDE_RIGHT), _right_rail_button)
 	_layouts = LayoutLibrary.read_file(layouts_path, PANEL_NAMES)
