@@ -41,6 +41,52 @@ func test_every_change_is_announced() -> void:
 	assert_int(changes[0]).is_equal(3)
 
 
+func test_each_change_announces_its_character() -> void:
+	var announced: Array[Character] = []
+	for announcement: Signal in [_characters.added, _characters.renamed, _characters.removed]:
+		announcement.connect(func(character: Character) -> void: announced.append(character))
+	var character := _characters.create()
+	_characters.rename(character, "Aldric")
+	_characters.delete(character)
+	assert_array(announced).contains_exactly([character, character, character])
+
+
+func test_a_blank_name_or_an_unknown_character_announces_nothing() -> void:
+	var character := _characters.create()
+	var changes: Array[int] = [0]
+	_characters.changed.connect(func() -> void: changes[0] += 1)
+	_characters.renamed.connect(func(_character: Character) -> void: changes[0] += 1)
+	_characters.removed.connect(func(_character: Character) -> void: changes[0] += 1)
+	_characters.rename(character, "  ")
+	_characters.delete(Character.new())
+	_characters.delete(character)
+	_characters.delete(character)
+	assert_int(changes[0]).is_equal(2)
+
+
+func test_reading_back_a_written_file_keeps_uids() -> void:
+	_characters.create()
+	_characters.create().uid = 0x7FFF_FFFF_FFFF_FFF0
+	assert_int(_characters.write_file(_path)).is_equal(OK)
+	assert_array(_get_uids(Characters.read_file(_path))).contains_exactly(_get_uids(_characters))
+
+
+func test_characters_saved_without_uids_keep_the_uids_they_are_given() -> void:
+	_write_entries([{"name": "Aldric"}, {"name": "Brenna", "uid": "not a uid"}])
+	var uids := _get_uids(Characters.read_file(_path))
+	assert_array(uids).not_contains([ResourceUID.INVALID_ID])
+	assert_int(uids[0]).is_not_equal(uids[1])
+	assert_array(_get_uids(Characters.read_file(_path))).contains_exactly(uids)
+
+
+func test_a_repeated_uid_is_replaced() -> void:
+	var uid := ResourceUID.id_to_text(ResourceUID.create_id())
+	_write_entries([{"name": "Aldric", "uid": uid}, {"name": "Brenna", "uid": uid}])
+	var uids := _get_uids(Characters.read_file(_path))
+	assert_int(uids[0]).is_equal(ResourceUID.text_to_id(uid))
+	assert_int(uids[1]).is_not_equal(uids[0])
+
+
 func test_reading_back_a_written_file_keeps_names_and_order() -> void:
 	_characters.rename(_characters.create(), "Aldric")
 	_characters.rename(_characters.create(), "Brenna")
@@ -62,11 +108,19 @@ func test_a_corrupt_file_reads_as_no_characters() -> void:
 
 
 func test_entries_without_a_name_are_skipped() -> void:
-	var file := FileAccess.open(_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"characters": [{"name": "Aldric"}, {"name": 3}, "Brenna", {}]}))
-	file.close()
+	_write_entries([{"name": "Aldric"}, {"name": 3}, "Brenna", {}])
 	assert_array(_get_names(Characters.read_file(_path))).contains_exactly(["Aldric"])
 
 
 func _get_names(characters: Characters) -> Array:
 	return characters.get_all().map(func(character: Character) -> String: return character.name)
+
+
+func _get_uids(characters: Characters) -> Array:
+	return characters.get_all().map(func(character: Character) -> int: return character.uid)
+
+
+func _write_entries(entries: Array) -> void:
+	var file := FileAccess.open(_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"characters": entries}))
+	file.close()
