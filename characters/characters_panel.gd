@@ -40,14 +40,22 @@ func _create_character() -> void:
 	var row := _add_row(_character_to_name)
 	row.select(0)
 	_tree.scroll_to_item(row)
-	if not get_tree().process_frame.is_connected(_edit_new_character_name):
-		get_tree().process_frame.connect(_edit_new_character_name, CONNECT_ONE_SHOT)
+	if not _tree.draw.is_connected(_edit_new_character_name):
+		_tree.draw.connect(_edit_new_character_name, CONNECT_DEFERRED)
 
 
 func _edit_new_character_name() -> void:
 	var row := _tree.get_selected()
-	if row and row.get_metadata(0) == _character_to_name and _tree.is_visible_in_tree():
+	var can_edit: bool = row != null and row.get_metadata(0) == _character_to_name and _tree.is_visible_in_tree()
+	if can_edit and not _is_row_shown(row):
+		return
+	_tree.draw.disconnect(_edit_new_character_name)
+	if can_edit:
 		_tree.edit_selected(true)
+
+
+func _is_row_shown(row: TreeItem) -> bool:
+	return Rect2(Vector2.ZERO, _tree.size).encloses(_tree.get_item_area_rect(row, 0))
 
 
 func _rename_edited_character() -> void:

@@ -55,14 +55,31 @@ func test_delete_removes_the_character_only_once_confirmed() -> void:
 	assert_bool(delete_button.disabled).is_true()
 
 
-func test_create_opens_the_name_editor_on_the_new_row_next_frame() -> void:
+func test_create_opens_the_name_editor_on_the_new_row_once_it_is_drawn() -> void:
 	var panel := _open_characters_panel()
 	_press(panel, "%CreateButton")
 	_press(panel, "%CreateButton")
+	await (panel.get_node("%Tree") as Tree).draw
 	await get_tree().process_frame
 	var tree := panel.get_node("%Tree") as Tree
 	assert_object(tree.get_selected()).is_same(_get_rows(panel)[1])
 	assert_bool(_is_name_editor_open(tree)).is_true()
+
+
+func test_every_click_on_create_opens_the_name_editor_over_the_new_row() -> void:
+	var panel := _open_characters_panel()
+	var tree := panel.get_node("%Tree") as Tree
+	for i in 3:
+		await get_tree().process_frame
+	for created_count in range(1, 4):
+		_click(panel.get_node("%CreateButton"))
+		for i in 4:
+			await get_tree().process_frame
+		assert_int(_get_rows(panel).size()).is_equal(created_count)
+		var editor := _find_name_editor(tree)
+		var row_position := tree.get_global_rect().position + tree.get_item_area_rect(tree.get_selected(), 0).position
+		assert_vector(Vector2(editor.position)).is_equal_approx(row_position, Vector2(4, 4))
+		editor.hide()
 
 
 func test_activating_a_row_opens_the_name_editor() -> void:
@@ -135,3 +152,21 @@ func _get_row_names(panel: CharactersPanel) -> Array:
 
 func _get_saved_names() -> Array:
 	return Characters.read_file(_characters_path).get_all().map(func(character: Character) -> String: return character.name)
+
+
+func _click(control: Control) -> void:
+	var at := control.get_viewport().get_final_transform() * control.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		Input.parse_input_event(event)
+
+
+func _find_name_editor(tree: Tree) -> Popup:
+	for child in tree.get_children(true):
+		if child is Popup:
+			return child
+	return null
