@@ -69,10 +69,11 @@ func test_reopening_a_rail_during_maximise_pins_it() -> void:
 
 
 func test_an_unpinned_rail_hides_its_panels_while_a_centre_group_is_maximised() -> void:
-	var characters := _dock.find_child("CharactersPanel", true, false) as Control
+	var tab := _dock._layout.get_tabs()[0]
+	var characters := _dock._panels[tab]
 	var target := DockDropTarget.new()
 	target.group = _dock._layout.get_rail_groups(SIDE_LEFT)[0]
-	_dock._drop_tab(&"Characters", target)
+	_dock._drop_tab(tab, target)
 	assert_bool(characters.is_visible_in_tree()).is_true()
 	_pin_button(_left).button_pressed = false
 	_toggle_maximise()

@@ -110,6 +110,16 @@ func test_closing_the_panel_before_its_name_editor_opens_keeps_the_new_character
 	assert_array(_get_saved_names()).contains_exactly([Characters.NEW_NAME])
 
 
+func test_two_characters_tabs_in_the_workstation_stay_in_step() -> void:
+	var dock := _open_workstation()
+	dock._add_tab(&"Characters", dock._layout.get_groups()[0])
+	var panels: Array = dock._panels.values()
+	_press(panels[1], "%CreateButton")
+	_rename_selected(panels[1], "Aldric")
+	assert_array(_get_row_names(panels[0])).contains_exactly(["Aldric"])
+	assert_array(_get_saved_names()).contains_exactly(["Aldric"])
+
+
 func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 	var characters := Characters.new()
 	var first := _show_characters_panel(characters)
@@ -166,13 +176,16 @@ func _show_characters_panel(characters: Characters) -> CharactersPanel:
 
 
 func _open_characters_panel() -> CharactersPanel:
+	var dock := _open_workstation()
+	return dock._panels[dock._layout.get_tabs()[0]]
+
+
+func _open_workstation() -> Dock:
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
 	main.set("layouts_path", _layouts_path)
 	main.set("characters_path", _characters_path)
 	add_child(main)
-	var dock := main.get_node("%Dock") as Dock
-	dock.apply_layout(DockLayout.create_from_dictionary({"root": {"panels": ["Characters"]}}))
-	return dock.find_child("CharactersPanel", true, false) as CharactersPanel
+	return main.get_node("%Dock")
 
 
 func _close_workstation(panel: CharactersPanel) -> void:

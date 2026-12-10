@@ -6,13 +6,13 @@ const COPY_SUFFIX := " copy"
 
 var current_name := DockPresets.DEFAULT_NAME
 var working: DockLayout
-var _panel_names: Array[StringName]
+var _panel_types: Array[StringName]
 var _presets: Dictionary[String, Dictionary] = {DockPresets.DEFAULT_NAME: DockPresets.create_default().to_dictionary()}
 var _saved: Dictionary[String, Dictionary] = {}
 
 
-static func read_file(path: String, panel_names: Array[StringName]) -> LayoutLibrary:
-	var library := LayoutLibrary.new(panel_names)
+static func read_file(path: String, panel_types: Array[StringName]) -> LayoutLibrary:
+	var library := LayoutLibrary.new(panel_types)
 	if not FileAccess.file_exists(path):
 		return library
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -31,8 +31,8 @@ static func read_file(path: String, panel_names: Array[StringName]) -> LayoutLib
 	return library
 
 
-func _init(panel_names: Array[StringName]) -> void:
-	_panel_names = panel_names.duplicate()
+func _init(panel_types: Array[StringName]) -> void:
+	_panel_types = panel_types.duplicate()
 	choose(DockPresets.DEFAULT_NAME)
 
 
@@ -111,7 +111,7 @@ func _create_layout(layout_name: String) -> DockLayout:
 
 func _decode_layout(data: Dictionary) -> DockLayout:
 	var layout := DockLayout.create_from_dictionary(data)
-	layout.keep_panels(_panel_names)
+	layout.keep_types(_panel_types)
 	return layout
 
 
@@ -126,16 +126,15 @@ func _can_use_name(layout_name: String) -> bool:
 static func _is_layout_data(data: Variant) -> bool:
 	if not data is Dictionary or not _is_integer(data.get("maximised", -1)):
 		return false
-	var seen_panels: Dictionary[String, bool] = {}
-	var has_valid_rails := _is_rails_data(data.get("rails", {}), seen_panels) and _is_rail_widths_data(data.get("rail_widths", {}))
-	return _is_area_data(data.get("root"), seen_panels) and has_valid_rails
+	var has_valid_rails := _is_rails_data(data.get("rails", {})) and _is_rail_widths_data(data.get("rail_widths", {}))
+	return _is_area_data(data.get("root")) and has_valid_rails
 
 
-static func _is_rails_data(rails: Variant, seen_panels: Dictionary[String, bool]) -> bool:
+static func _is_rails_data(rails: Variant) -> bool:
 	if not rails is Dictionary:
 		return false
 	for rail_key: Variant in rails:
-		if rail_key not in DockLayout.RAIL_KEYS.values() or not _is_area_data(rails[rail_key], seen_panels):
+		if rail_key not in DockLayout.RAIL_KEYS.values() or not _is_area_data(rails[rail_key]):
 			return false
 	return true
 
@@ -150,7 +149,7 @@ static func _is_rail_widths_data(widths: Variant) -> bool:
 	return true
 
 
-static func _is_area_data(area: Variant, seen_panels: Dictionary[String, bool]) -> bool:
+static func _is_area_data(area: Variant) -> bool:
 	if not area is Dictionary:
 		return false
 	var ratio: Variant = area.get("ratio", 1.0)
@@ -163,16 +162,12 @@ static func _is_area_data(area: Variant, seen_panels: Dictionary[String, bool]) 
 			return false
 		if not offsets.is_empty() and offsets.size() != children.size() - 1:
 			return false
-		return offsets.all(_is_integer) and children.all(func(child: Variant) -> bool: return _is_area_data(child, seen_panels))
+		return offsets.all(_is_integer) and children.all(_is_area_data)
 	var panels: Variant = area.get("panels")
 	var current_tab: Variant = area.get("current_tab", 0)
 	if not panels is Array or not _is_integer(current_tab) or current_tab < 0 or current_tab >= maxi(1, panels.size()):
 		return false
-	for panel_name: Variant in panels:
-		if not panel_name is String or panel_name.is_empty() or seen_panels.has(panel_name):
-			return false
-		seen_panels[panel_name] = true
-	return true
+	return panels.all(func(type: Variant) -> bool: return type is String and not type.is_empty())
 
 
 static func _is_integer(value: Variant) -> bool:

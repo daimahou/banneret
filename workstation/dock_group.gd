@@ -1,5 +1,5 @@
 class_name DockGroup
 extends DockArea
 
-var panel_names: Array[StringName] = []
+var tabs: Array[DockTab] = []
 var current_tab := 0

@@ -1,94 +1,138 @@
 extends GdUnitTestSuite
 
-const PANEL_NAMES: Array[StringName] = [&"Combat", &"Loadout", &"Shop"]
+const PANEL_TYPES: Array[StringName] = [&"Combat", &"Loadout", &"Shop"]
 
 
 func test_moving_a_tab_into_a_group_selects_it_and_removes_the_empty_group() -> void:
 	var layout := _create_layout()
-	var tools := layout.find_group(&"Loadout")
-	layout.move_panel_into(&"Combat", tools, 1)
+	var combat := _find_tab(layout, &"Combat")
+	var tools := layout.find_group(_find_tab(layout, &"Loadout"))
+	layout.move_tab_into(combat, tools, 1)
 	assert_object(layout.root).is_same(tools)
-	assert_array(tools.panel_names).contains_exactly([&"Loadout", &"Combat", &"Shop"])
-	assert_str(tools.panel_names[tools.current_tab]).is_equal("Combat")
+	assert_array(_get_types(tools)).contains_exactly([&"Loadout", &"Combat", &"Shop"])
+	assert_object(tools.tabs[tools.current_tab]).is_same(combat)
 
 
 func test_splitting_a_tab_creates_a_group_beside_the_drop_target() -> void:
 	var layout := _create_layout()
-	var combat := layout.find_group(&"Combat")
-	layout.move_panel_beside(&"Shop", combat, SIDE_RIGHT)
+	var shop := _find_tab(layout, &"Shop")
+	var combat := layout.find_group(_find_tab(layout, &"Combat"))
+	layout.move_tab_beside(shop, combat, SIDE_RIGHT)
 	var columns := layout.root as DockSplit
 	assert_array(columns.children).contains_exactly([
-		combat, layout.find_group(&"Shop"), layout.find_group(&"Loadout"),
+		combat, layout.find_group(shop), layout.find_group(_find_tab(layout, &"Loadout")),
 	])
-	assert_array(layout.find_group(&"Shop").panel_names).contains_exactly([&"Shop"])
+	assert_array(layout.find_group(shop).tabs).contains_exactly([shop])
 
 
-func test_closing_every_panel_leaves_a_group_that_can_reopen_a_panel() -> void:
+func test_closing_every_tab_leaves_a_group_that_can_add_a_tab() -> void:
 	var layout := _create_layout()
-	for panel_name: StringName in [&"Combat", &"Loadout", &"Shop"]:
-		layout.close_panel(panel_name)
+	for tab in layout.get_tabs():
+		layout.close_tab(tab)
 	assert_int(layout.get_center_groups().size()).is_equal(1)
 	var empty_group := layout.get_center_groups()[0]
-	assert_array(empty_group.panel_names).is_empty()
-	layout.open_panel(&"Shop", empty_group)
-	assert_array(empty_group.panel_names).contains_exactly([&"Shop"])
+	assert_array(empty_group.tabs).is_empty()
+	layout.add_tab(&"Shop", empty_group)
+	assert_array(_get_types(empty_group)).contains_exactly([&"Shop"])
 
 
-func test_opening_an_inactive_tab_in_its_own_group_selects_it_without_duplicating_it() -> void:
+func test_adding_a_type_already_open_adds_another_tab_and_selects_it() -> void:
 	var layout := _create_layout()
-	var tools := layout.find_group(&"Loadout")
-	layout.open_panel(&"Shop", tools)
-	assert_object(layout.find_group(&"Shop")).is_same(tools)
-	assert_array(tools.panel_names).contains_exactly([&"Loadout", &"Shop"])
-	assert_str(tools.panel_names[tools.current_tab]).is_equal("Shop")
+	var tools := layout.find_group(_find_tab(layout, &"Loadout"))
+	layout.add_tab(&"Shop", tools)
+	assert_array(_get_types(tools)).contains_exactly([&"Loadout", &"Shop", &"Shop"])
+	assert_int(tools.current_tab).is_equal(2)
+	assert_object(tools.tabs[2]).is_not_same(tools.tabs[1])
 
 
-func test_opening_a_tab_open_elsewhere_moves_it_into_the_group() -> void:
-	var layout := _create_layout()
-	var combat := layout.find_group(&"Combat")
-	layout.open_panel(&"Shop", combat)
-	assert_object(layout.find_group(&"Shop")).is_same(combat)
-	assert_array(combat.panel_names).contains_exactly([&"Combat", &"Shop"])
-	assert_str(combat.panel_names[combat.current_tab]).is_equal("Shop")
-	assert_array(layout.find_group(&"Loadout").panel_names).contains_exactly([&"Loadout"])
-	var right_rail := layout.get_rail_groups(SIDE_RIGHT)[0]
-	layout.open_panel(&"Shop", right_rail)
-	assert_object(layout.find_group(&"Shop")).is_same(right_rail)
-
-
-func test_rebuilding_the_dock_keeps_the_registered_panel() -> void:
+func test_the_add_menu_lists_every_panel_type() -> void:
 	var dock := _create_dock()
-	var shop := dock.find_child("Shop", true, false) as Control
-	dock.apply_layout(DockLayout.create_from_dictionary({"root": {"panels": ["Combat"]}}))
-	assert_bool(shop.is_visible_in_tree()).is_false()
+	dock.apply_layout(_create_layout())
+	var popup := (_header_button(_find_group_views(dock)[0], "OpenButton") as MenuButton).get_popup()
+	var item_texts: Array[String] = []
+	for item_index in popup.item_count:
+		item_texts.append(popup.get_item_text(item_index))
+	assert_array(item_texts).contains_exactly(["Combat", "Loadout", "Shop"])
+
+
+func test_each_tab_of_a_type_gets_its_own_panel_and_closing_one_frees_only_it() -> void:
+	var dock := _create_dock()
+	var added: Array = []
+	dock.panel_added.connect(func(panel: Control) -> void: added.append(panel))
+	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop"]}})
+	dock.apply_layout(layout)
+	var group := layout.get_center_groups()[0]
+	dock._add_tab(&"Shop", group)
+	assert_int(added.size()).is_equal(2)
+	assert_array(added).contains_exactly([dock._panels[group.tabs[0]], dock._panels[group.tabs[1]]])
+	dock._close_tab(group.tabs[0])
+	await get_tree().process_frame
+	assert_bool(is_instance_valid(added[0])).is_false()
+	assert_bool((added[1] as Control).is_visible_in_tree()).is_true()
+	assert_int(added.size()).is_equal(2)
+
+
+func test_moving_maximising_or_switching_a_tab_keeps_its_panel() -> void:
+	var dock := _create_dock()
 	var layout := _create_layout()
-	var combat := layout.find_group(&"Combat")
-	layout.move_panel_beside(&"Shop", combat, SIDE_RIGHT)
 	dock.apply_layout(layout)
-	assert_object(_find_displayed_shop(dock)).is_same(shop)
+	var added_count: Array[int] = [0]
+	dock.panel_added.connect(func(_panel: Control) -> void: added_count[0] += 1)
+	var shop_tab := _find_tab(layout, &"Shop")
+	var shop := dock._panels[shop_tab]
+	assert_bool(shop.is_visible_in_tree()).is_false()
+	var combat := layout.find_group(_find_tab(layout, &"Combat"))
+	layout.move_tab_beside(shop_tab, combat, SIDE_RIGHT)
+	dock.apply_layout(layout)
+	assert_object(dock._panels[shop_tab]).is_same(shop)
 	assert_bool(shop.is_visible_in_tree()).is_true()
 	layout.toggle_maximised(combat)
 	dock.apply_layout(layout)
 	assert_bool(shop.is_visible_in_tree()).is_false()
 	layout.toggle_maximised(combat)
 	dock.apply_layout(layout)
-	assert_object(_find_displayed_shop(dock)).is_same(shop)
 	assert_bool(shop.is_visible_in_tree()).is_true()
-	layout.close_panel(&"Shop")
+	layout.move_tab_into(shop_tab, layout.find_group(_find_tab(layout, &"Loadout")), 0)
 	dock.apply_layout(layout)
-	assert_object(_find_displayed_shop(dock)).is_null()
-	assert_bool(shop.is_visible_in_tree()).is_false()
-	layout.open_panel(&"Shop", layout.find_group(&"Loadout"))
-	dock.apply_layout(layout)
-	assert_object(_find_displayed_shop(dock)).is_same(shop)
+	assert_object(dock._panels[shop_tab]).is_same(shop)
 	assert_bool(shop.is_visible_in_tree()).is_true()
+	assert_int(added_count[0]).is_equal(0)
+
+
+func test_dragging_a_tab_between_the_centre_and_a_rail_keeps_its_panel() -> void:
+	var dock := _create_dock()
+	var layout := _create_layout()
+	dock.apply_layout(layout)
+	var combat_tab := _find_tab(layout, &"Combat")
+	var combat := dock._panels[combat_tab]
+	var into_rail := DockDropTarget.new()
+	into_rail.group = layout.get_rail_groups(SIDE_LEFT)[0]
+	dock._drop_tab(combat_tab, into_rail)
+	assert_object(layout.find_group(combat_tab)).is_same(layout.get_rail_groups(SIDE_LEFT)[0])
+	assert_object(dock._panels[combat_tab]).is_same(combat)
+	assert_bool(combat.is_visible_in_tree()).is_true()
+	var into_centre := DockDropTarget.new()
+	into_centre.group = layout.find_group(_find_tab(layout, &"Loadout"))
+	dock._drop_tab(combat_tab, into_centre)
+	assert_object(dock._panels[combat_tab]).is_same(combat)
+	assert_bool(combat.is_visible_in_tree()).is_true()
+
+
+func test_choosing_another_layout_replaces_every_panel() -> void:
+	var dock := _create_dock()
+	dock.apply_layout(_create_layout())
+	var old_panels: Array = dock._panels.values()
+	dock.apply_layout(_create_layout())
+	await get_tree().process_frame
+	assert_bool(old_panels.any(is_instance_valid)).is_false()
+	assert_int(dock._panels.size()).is_equal(3)
 
 
 func test_divider_offsets_survive_switching_layouts_and_relaunching() -> void:
 	var temp_dir := DirAccess.create_temp("banneret-dock-offsets")
 	var path := temp_dir.get_current_dir().path_join("layouts.json")
 	var dock := _create_dock()
-	var library := LayoutLibrary.new(PANEL_NAMES)
+	var library := LayoutLibrary.new(PANEL_TYPES)
 	library.working = _create_layout()
 	dock.apply_layout(library.working)
 	_resize_split(dock, 80)
@@ -103,66 +147,69 @@ func test_divider_offsets_survive_switching_layouts_and_relaunching() -> void:
 	assert_int(library.write_file(path)).is_equal(OK)
 
 	var relaunched := _create_dock()
-	relaunched.apply_layout(LayoutLibrary.read_file(path, PANEL_NAMES).working)
+	relaunched.apply_layout(LayoutLibrary.read_file(path, PANEL_TYPES).working)
 	assert_int(_split(relaunched).split_offsets[0]).is_equal(120)
 
 
 func test_moving_a_tab_into_a_rail_takes_it_from_the_centre() -> void:
 	var layout := _create_layout()
 	var left_rail := layout.get_rail_groups(SIDE_LEFT)[0]
-	layout.move_panel_into(&"Combat", left_rail, 0)
-	assert_object(layout.find_group(&"Combat")).is_same(left_rail)
-	assert_object(layout.root).is_same(layout.find_group(&"Loadout"))
+	var combat := _find_tab(layout, &"Combat")
+	layout.move_tab_into(combat, left_rail, 0)
+	assert_object(layout.find_group(combat)).is_same(left_rail)
+	assert_object(layout.root).is_same(layout.find_group(_find_tab(layout, &"Loadout")))
 
 
 func test_splitting_a_rail_tab_splits_that_rail_only() -> void:
 	var layout := _create_layout()
 	var left_rail := layout.get_rail_groups(SIDE_LEFT)[0]
-	layout.move_panel_into(&"Combat", left_rail, 0)
-	layout.move_panel_beside(&"Shop", left_rail, SIDE_BOTTOM)
+	var shop := _find_tab(layout, &"Shop")
+	layout.move_tab_into(_find_tab(layout, &"Combat"), left_rail, 0)
+	layout.move_tab_beside(shop, left_rail, SIDE_BOTTOM)
 	var rail_split := layout.rail_roots[SIDE_LEFT] as DockSplit
 	assert_bool(rail_split.is_vertical).is_true()
-	assert_array(rail_split.children).contains_exactly([left_rail, layout.find_group(&"Shop")])
-	assert_object(layout.root).is_same(layout.find_group(&"Loadout"))
+	assert_array(rail_split.children).contains_exactly([left_rail, layout.find_group(shop)])
+	assert_object(layout.root).is_same(layout.find_group(_find_tab(layout, &"Loadout")))
 
 
-func test_closing_a_rail_s_last_tab_leaves_a_group_that_can_reopen_a_panel() -> void:
+func test_closing_a_rail_s_last_tab_leaves_a_group_that_can_add_a_tab() -> void:
 	var layout := _create_layout()
-	layout.move_panel_into(&"Combat", layout.get_rail_groups(SIDE_RIGHT)[0], 0)
-	layout.close_panel(&"Combat")
+	var combat := _find_tab(layout, &"Combat")
+	layout.move_tab_into(combat, layout.get_rail_groups(SIDE_RIGHT)[0], 0)
+	layout.close_tab(combat)
 	var empty_rail := layout.get_rail_groups(SIDE_RIGHT)
 	assert_int(empty_rail.size()).is_equal(1)
-	assert_array(empty_rail[0].panel_names).is_empty()
-	layout.open_panel(&"Combat", empty_rail[0])
-	assert_object(layout.find_group(&"Combat")).is_same(empty_rail[0])
+	assert_array(empty_rail[0].tabs).is_empty()
+	layout.add_tab(&"Combat", empty_rail[0])
+	assert_array(_get_types(empty_rail[0])).contains_exactly([&"Combat"])
 
 
 func test_rails_survive_a_round_trip_and_older_layouts_have_empty_rails() -> void:
 	var layout := _create_layout()
-	layout.move_panel_into(&"Shop", layout.get_rail_groups(SIDE_RIGHT)[0], 0)
-	layout.toggle_maximised(layout.find_group(&"Loadout"))
+	layout.move_tab_into(_find_tab(layout, &"Shop"), layout.get_rail_groups(SIDE_RIGHT)[0], 0)
+	layout.toggle_maximised(layout.find_group(_find_tab(layout, &"Loadout")))
 	var copy := DockLayout.create_from_dictionary(layout.to_dictionary())
-	assert_array(copy.get_rail_groups(SIDE_RIGHT)[0].panel_names).contains_exactly([&"Shop"])
-	assert_array(copy.get_rail_groups(SIDE_LEFT)[0].panel_names).is_empty()
-	assert_object(copy.maximised_group).is_same(copy.find_group(&"Loadout"))
+	assert_array(_get_types(copy.get_rail_groups(SIDE_RIGHT)[0])).contains_exactly([&"Shop"])
+	assert_array(copy.get_rail_groups(SIDE_LEFT)[0].tabs).is_empty()
+	assert_object(copy.maximised_group).is_same(copy.find_group(_find_tab(copy, &"Loadout")))
 	var older := DockLayout.create_from_dictionary({"root": {"panels": ["Combat"]}, "maximised": 0})
-	assert_array(older.get_rail_groups(SIDE_LEFT)[0].panel_names).is_empty()
-	assert_object(older.maximised_group).is_same(older.find_group(&"Combat"))
+	assert_array(older.get_rail_groups(SIDE_LEFT)[0].tabs).is_empty()
+	assert_object(older.maximised_group).is_same(older.find_group(_find_tab(older, &"Combat")))
 
 
-func test_removing_a_panel_from_the_registry_drops_it_from_its_rail() -> void:
+func test_removing_a_panel_type_drops_its_tabs_from_the_rails() -> void:
 	var layout := _create_layout()
-	layout.move_panel_into(&"Shop", layout.get_rail_groups(SIDE_LEFT)[0], 0)
-	layout.keep_panels([&"Combat", &"Loadout"])
-	assert_array(layout.get_rail_groups(SIDE_LEFT)[0].panel_names).is_empty()
+	layout.move_tab_into(_find_tab(layout, &"Shop"), layout.get_rail_groups(SIDE_LEFT)[0], 0)
+	layout.keep_types([&"Combat", &"Loadout"])
+	assert_array(layout.get_rail_groups(SIDE_LEFT)[0].tabs).is_empty()
 
 
 func test_only_the_first_rail_group_has_rail_buttons_and_none_can_maximise() -> void:
 	var dock := _create_dock()
 	var layout := _create_layout()
 	var left_rail := layout.get_rail_groups(SIDE_LEFT)[0]
-	layout.move_panel_into(&"Combat", left_rail, 0)
-	layout.move_panel_beside(&"Shop", left_rail, SIDE_BOTTOM)
+	layout.move_tab_into(_find_tab(layout, &"Combat"), left_rail, 0)
+	layout.move_tab_beside(_find_tab(layout, &"Shop"), left_rail, SIDE_BOTTOM)
 	dock.apply_layout(layout)
 	var rail_views := _find_group_views(dock.get_rail(SIDE_LEFT))
 	assert_int(rail_views.size()).is_equal(2)
@@ -177,13 +224,13 @@ func test_only_the_first_rail_group_has_rail_buttons_and_none_can_maximise() -> 
 
 func test_a_collapsed_rail_keeps_its_panels_hidden_through_a_rebuild() -> void:
 	var dock := _create_dock()
-	var combat := dock.find_child("Combat", true, false) as Control
-	var shop := dock.find_child("Shop", true, false) as Control
 	var layout := _create_layout()
 	var right_rail := layout.get_rail_groups(SIDE_RIGHT)[0]
-	layout.move_panel_into(&"Combat", right_rail, 0)
-	layout.move_panel_into(&"Shop", right_rail, 1)
+	layout.move_tab_into(_find_tab(layout, &"Combat"), right_rail, 0)
+	layout.move_tab_into(_find_tab(layout, &"Shop"), right_rail, 1)
 	dock.apply_layout(layout)
+	var combat := dock._panels[_find_tab(layout, &"Combat")]
+	var shop := dock._panels[_find_tab(layout, &"Shop")]
 	assert_bool(shop.is_visible_in_tree()).is_true()
 	assert_bool(combat.is_visible_in_tree()).is_false()
 	var rail := dock.get_rail(SIDE_RIGHT)
@@ -196,11 +243,10 @@ func test_a_collapsed_rail_keeps_its_panels_hidden_through_a_rebuild() -> void:
 	assert_bool(combat.is_visible_in_tree()).is_false()
 
 
-func test_opening_a_panel_from_a_rail_menu_puts_it_in_the_rail() -> void:
+func test_choosing_a_type_from_a_rail_menu_adds_its_tab_to_the_rail() -> void:
 	var dock := _create_dock()
-	var library := LayoutLibrary.new(PANEL_NAMES)
+	var library := LayoutLibrary.new(PANEL_TYPES)
 	library.working = _create_layout()
-	library.working.close_panel(&"Shop")
 	library.save_as("Mine")
 	dock.apply_layout(library.working)
 	var change_count: Array[int] = [0]
@@ -210,16 +256,18 @@ func test_opening_a_panel_from_a_rail_menu_puts_it_in_the_rail() -> void:
 		if popup.get_item_text(item_index) == "Shop":
 			popup.index_pressed.emit(item_index)
 	assert_int(change_count[0]).is_equal(1)
-	assert_object(library.working.find_group(&"Shop")).is_same(library.working.get_rail_groups(SIDE_LEFT)[0])
+	var rail_group := library.working.get_rail_groups(SIDE_LEFT)[0]
+	assert_array(_get_types(rail_group)).contains_exactly([&"Shop"])
+	assert_object(_find_tab(library.working, &"Shop")).is_not_same(rail_group.tabs[0])
 	assert_bool(library.is_modified()).is_true()
-	assert_bool((dock.find_child("Shop", true, false) as Control).is_visible_in_tree()).is_true()
+	assert_bool(dock._panels[rail_group.tabs[0]].is_visible_in_tree()).is_true()
 
 
 func test_rail_widths_survive_switching_layouts_and_relaunching() -> void:
 	var temp_dir := DirAccess.create_temp("banneret-rail-widths")
 	var path := temp_dir.get_current_dir().path_join("layouts.json")
 	var dock := _create_dock()
-	var library := LayoutLibrary.new(PANEL_NAMES)
+	var library := LayoutLibrary.new(PANEL_TYPES)
 	dock.apply_layout(library.working)
 	var change_count: Array[int] = [0]
 	dock.layout_changed.connect(func() -> void: change_count[0] += 1)
@@ -240,7 +288,7 @@ func test_rail_widths_survive_switching_layouts_and_relaunching() -> void:
 	assert_int(library.write_file(path)).is_equal(OK)
 
 	var relaunched := _create_dock()
-	relaunched.apply_layout(LayoutLibrary.read_file(path, PANEL_NAMES).working)
+	relaunched.apply_layout(LayoutLibrary.read_file(path, PANEL_TYPES).working)
 	assert_int(_rail_split(relaunched, SIDE_LEFT).split_offsets[0]).is_equal(240)
 	assert_int(_rail_split(relaunched, SIDE_RIGHT).split_offsets[0]).is_equal(-300)
 
@@ -268,12 +316,15 @@ func _header_button(group_view: DockGroupView, button_name: String) -> Button:
 func _create_dock() -> Dock:
 	var dock: Dock = auto_free(preload("res://workstation/dock.tscn").instantiate())
 	add_child(dock)
-	var panels: Dictionary[StringName, Control] = {}
-	for panel_name in PANEL_NAMES:
-		var panel := Label.new()
-		panel.name = panel_name
-		panels[panel_name] = panel
-	dock.initialize_panels(panels)
+	var scenes: Dictionary[StringName, PackedScene] = {}
+	for type in PANEL_TYPES:
+		var label := Label.new()
+		label.text = type
+		var scene := PackedScene.new()
+		scene.pack(label)
+		label.free()
+		scenes[type] = scene
+	dock.initialize_panel_types(scenes)
 	return dock
 
 
@@ -293,8 +344,13 @@ func _create_layout() -> DockLayout:
 	})
 
 
-func _find_displayed_shop(dock: Dock) -> Control:
-	for slot: DockPanelSlot in dock.find_children("*", "DockPanelSlot", true, false):
-		if slot.panel and slot.panel.name == &"Shop":
-			return slot.panel
+# Null for a type with no tab in the layout.
+func _find_tab(layout: DockLayout, type: StringName) -> DockTab:
+	for tab in layout.get_tabs():
+		if tab.type == type:
+			return tab
 	return null
+
+
+func _get_types(group: DockGroup) -> Array:
+	return group.tabs.map(func(tab: DockTab) -> StringName: return tab.type)

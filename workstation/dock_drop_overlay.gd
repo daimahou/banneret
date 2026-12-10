@@ -2,9 +2,9 @@
 class_name DockDropOverlay
 extends Control
 
-signal tab_dropped(panel_name: StringName, target: DockDropTarget)
+signal tab_dropped(tab: DockTab, target: DockDropTarget)
 
-const DRAG_KEY := &"dock_panel_name"
+const DRAG_KEY := &"dock_tab"
 const FILL_COLOR := Color(0.38, 0.47, 0.96, 0.16)
 const BORDER_COLOR := Color(0.38, 0.47, 0.96, 0.9)
 
