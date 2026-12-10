@@ -18,11 +18,12 @@ var _is_maximised := false
 var _root_view: Control
 
 
-func add_panels(panels: Dictionary[StringName, Control]) -> void:
-	_panels = panels
+func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
+	assert(_panel_layer.get_parent() == null, "The dock's panels are initialized once.")
+	_panels = panels.duplicate()
 	_panel_layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_panel_layer)
-	for panel in panels.values():
+	for panel in _panels.values():
 		panel.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 		_panel_layer.add_child(panel)
 	add_child(_drop_overlay)

@@ -14,7 +14,7 @@ func _ready() -> void:
 		panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		panel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		panels[panel_name] = panel
-	_dock.add_panels(panels)
+	_dock.initialize_panels(panels)
 	_dock.apply_layout(DockLayout.create_from_dictionary({
 		"root": {
 			"children": [
