@@ -1,7 +1,5 @@
 extends Control
 
-const CHARACTERS_PANEL := preload("res://characters/characters_panel.tscn")
-
 var layouts_path := "user://layouts.json"
 var characters_path := "user://characters.json"
 var _layouts: LayoutLibrary
@@ -32,8 +30,7 @@ func _ready() -> void:
 
 
 func _create_characters_panel() -> CharactersPanel:
-	var panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
-	panel.show_characters(_characters)
+	var panel := CharactersPanel.create(_characters)
 	panel.create_requested.connect(_characters.create)
 	panel.rename_requested.connect(_characters.rename)
 	panel.delete_requested.connect(_characters.delete)

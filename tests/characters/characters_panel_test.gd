@@ -122,8 +122,8 @@ func test_two_characters_tabs_in_the_workstation_stay_in_step() -> void:
 
 func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 	var characters := Characters.new()
-	var first := _show_characters_panel(characters)
-	var second := _show_characters_panel(characters)
+	var first := _add_characters_panel(characters)
+	var second := _add_characters_panel(characters)
 	_press(first, "%CreateButton")
 	_press(second, "%CreateButton")
 	_rename_selected(first, "Aldric")
@@ -140,8 +140,8 @@ func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 
 func test_only_the_panel_that_pressed_create_opens_the_name_editor() -> void:
 	var characters := Characters.new()
-	var creating := _show_characters_panel(characters)
-	var other := _show_characters_panel(characters)
+	var creating := _add_characters_panel(characters)
+	var other := _add_characters_panel(characters)
 	_press(creating, "%CreateButton")
 	for i in 4:
 		await get_tree().process_frame
@@ -152,7 +152,7 @@ func test_only_the_panel_that_pressed_create_opens_the_name_editor() -> void:
 
 func test_confirming_the_delete_of_a_character_already_deleted_changes_nothing() -> void:
 	var characters := Characters.new()
-	var panel := _show_characters_panel(characters)
+	var panel := _add_characters_panel(characters)
 	_press(panel, "%CreateButton")
 	_press(panel, "%CreateButton")
 	_get_rows(panel)[0].select(0)
@@ -164,10 +164,9 @@ func test_confirming_the_delete_of_a_character_already_deleted_changes_nothing()
 	assert_bool((panel.get_node("%DeleteButton") as Button).disabled).is_true()
 
 
-func _show_characters_panel(characters: Characters) -> CharactersPanel:
-	var panel: CharactersPanel = auto_free(preload("res://characters/characters_panel.tscn").instantiate())
+func _add_characters_panel(characters: Characters) -> CharactersPanel:
+	var panel: CharactersPanel = auto_free(CharactersPanel.create(characters))
 	panel.size = Vector2(300, 300)
-	panel.show_characters(characters)
 	add_child(panel)
 	panel.create_requested.connect(characters.create)
 	panel.rename_requested.connect(characters.rename)

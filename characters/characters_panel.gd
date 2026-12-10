@@ -5,6 +5,8 @@ signal create_requested
 signal rename_requested(character: Character, new_name: String)
 signal delete_requested(character: Character)
 
+const SCENE := preload("res://characters/characters_panel.tscn")
+
 var _characters: Characters
 var _rows: Dictionary[Character, TreeItem] = {}
 var _is_creating := false
@@ -33,9 +35,10 @@ func _ready() -> void:
 	_characters.renamed.connect(_refresh_name)
 
 
-func show_characters(characters: Characters) -> void:
-	assert(not is_node_ready(), "A Characters panel is given its characters before it enters the tree.")
-	_characters = characters
+static func create(characters: Characters) -> CharactersPanel:
+	var panel: CharactersPanel = SCENE.instantiate()
+	panel._characters = characters
+	return panel
 
 
 func _show_character(character: Character) -> TreeItem:
