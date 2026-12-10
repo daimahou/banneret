@@ -21,8 +21,8 @@ func _ready() -> void:
 	_tree.item_activated.connect(_tree.edit_selected.bind(true))
 	_tree.item_edited.connect(_request_rename)
 	%CreateButton.pressed.connect(_request_create)
-	_delete_button.pressed.connect(_ask_to_delete)
-	_delete_dialog.confirmed.connect(func() -> void: delete_requested.emit(_character_to_delete))
+	_delete_button.pressed.connect(_confirm_delete)
+	_delete_dialog.confirmed.connect(_request_delete)
 	_delete_dialog.get_ok_button().theme_type_variation = &"DialogButton"
 	_delete_dialog.get_cancel_button().theme_type_variation = &"DialogButton"
 
@@ -92,10 +92,14 @@ func _request_rename() -> void:
 	_show_name(character)
 
 
-func _ask_to_delete() -> void:
+func _confirm_delete() -> void:
 	var row := _tree.get_selected()
 	if not row:
 		return
 	_character_to_delete = row.get_metadata(0)
 	_delete_dialog.dialog_text = "Delete %s?" % _character_to_delete.name
 	_delete_dialog.popup_centered()
+
+
+func _request_delete() -> void:
+	delete_requested.emit(_character_to_delete)
