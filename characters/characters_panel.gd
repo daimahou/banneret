@@ -30,20 +30,20 @@ func _ready() -> void:
 func show_characters(characters: Characters) -> void:
 	for character in characters.get_all():
 		_add_row(character)
-	characters.added.connect(_show_added_character)
+	characters.added.connect(_on_character_created)
 	characters.removed.connect(_remove_row)
-	characters.renamed.connect(_show_name)
+	characters.renamed.connect(_refresh_name)
 
 
 func _add_row(character: Character) -> TreeItem:
 	var row := _tree.create_item()
 	row.set_metadata(0, character)
 	_rows[character] = row
-	_show_name(character)
+	_refresh_name(character)
 	return row
 
 
-func _show_name(character: Character) -> void:
+func _refresh_name(character: Character) -> void:
 	_rows[character].set_text(0, character.name)
 
 
@@ -61,7 +61,7 @@ func _request_create() -> void:
 	_is_creating = false
 
 
-func _show_added_character(character: Character) -> void:
+func _on_character_created(character: Character) -> void:
 	var row := _add_row(character)
 	if not _is_creating:
 		return
@@ -89,7 +89,7 @@ func _is_row_shown(row: TreeItem) -> bool:
 func _request_rename() -> void:
 	var character: Character = _tree.get_edited().get_metadata(0)
 	rename_requested.emit(character, _tree.get_edited().get_text(0))
-	_show_name(character)
+	_refresh_name(character)
 
 
 func _confirm_delete() -> void:
