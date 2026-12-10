@@ -34,11 +34,16 @@ func _add_row(character: Character) -> TreeItem:
 
 
 func _create_character() -> void:
-	var row := _add_row(_characters.create())
+	var character := _characters.create()
+	var row := _add_row(character)
 	row.select(0)
 	_tree.scroll_to_item(row)
-	await get_tree().process_frame
-	if _tree.get_selected() == row:
+	get_tree().process_frame.connect(_edit_name_if_selected.bind(character), CONNECT_ONE_SHOT)
+
+
+func _edit_name_if_selected(character: Character) -> void:
+	var row := _tree.get_selected()
+	if row and row.get_metadata(0) == character:
 		_tree.edit_selected(true)
 
 
