@@ -67,7 +67,7 @@ func delete(character: Character) -> void:
 
 
 func rename(character: Character, new_name: String) -> void:
-	if new_name.strip_edges().is_empty():
+	if character not in _characters or new_name.strip_edges().is_empty():
 		return
 	character.name = new_name
 	renamed.emit(character)

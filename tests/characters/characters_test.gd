@@ -42,13 +42,13 @@ func test_every_change_is_announced() -> void:
 
 
 func test_each_change_announces_its_character() -> void:
-	var announced: Array[Character] = []
+	var announced: Array[Array] = []
 	for announcement: Signal in [_characters.created, _characters.renamed, _characters.deleted]:
-		announcement.connect(func(character: Character) -> void: announced.append(character))
+		announcement.connect(func(character: Character) -> void: announced.append([announcement.get_name(), character]))
 	var character := _characters.create()
 	_characters.rename(character, "Aldric")
 	_characters.delete(character)
-	assert_array(announced).contains_exactly([character, character, character])
+	assert_array(announced).is_equal([[&"created", character], [&"renamed", character], [&"deleted", character]])
 
 
 func test_a_blank_name_or_an_unknown_character_announces_nothing() -> void:
@@ -58,6 +58,7 @@ func test_a_blank_name_or_an_unknown_character_announces_nothing() -> void:
 	_characters.renamed.connect(func(_character: Character) -> void: changes[0] += 1)
 	_characters.deleted.connect(func(_character: Character) -> void: changes[0] += 1)
 	_characters.rename(character, "  ")
+	_characters.rename(Character.new(), "Aldric")
 	_characters.delete(Character.new())
 	_characters.delete(character)
 	_characters.delete(character)

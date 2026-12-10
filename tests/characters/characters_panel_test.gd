@@ -124,6 +124,8 @@ func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 	(second.get_node("%DeleteDialog") as ConfirmationDialog).get_ok_button().pressed.emit()
 	assert_array(_get_row_names(first)).contains_exactly(["Aldric"])
 	assert_array(_get_row_names(second)).contains_exactly(["Aldric"])
+	assert_bool((first.get_node("%DeleteButton") as Button).disabled).is_false()
+	assert_bool((second.get_node("%DeleteButton") as Button).disabled).is_true()
 
 
 func test_only_the_panel_that_pressed_create_opens_the_name_editor() -> void:
