@@ -29,13 +29,13 @@ func _ready() -> void:
 
 func show_characters(characters: Characters) -> void:
 	for character in characters.get_all():
-		_add_row(character)
+		_show_character(character)
 	characters.added.connect(_on_character_created)
-	characters.removed.connect(_remove_row)
+	characters.removed.connect(_on_character_deleted)
 	characters.renamed.connect(_refresh_name)
 
 
-func _add_row(character: Character) -> TreeItem:
+func _show_character(character: Character) -> TreeItem:
 	var row := _tree.create_item()
 	row.set_metadata(0, character)
 	_rows[character] = row
@@ -47,7 +47,7 @@ func _refresh_name(character: Character) -> void:
 	_rows[character].set_text(0, character.name)
 
 
-func _remove_row(character: Character) -> void:
+func _on_character_deleted(character: Character) -> void:
 	var row: TreeItem = _rows[character]
 	_rows.erase(character)
 	if row == _tree.get_selected():
@@ -62,7 +62,7 @@ func _request_create() -> void:
 
 
 func _on_character_created(character: Character) -> void:
-	var row := _add_row(character)
+	var row := _show_character(character)
 	if not _is_creating:
 		return
 	_character_to_name = character
