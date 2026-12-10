@@ -30,8 +30,8 @@ func _ready() -> void:
 func show_characters(characters: Characters) -> void:
 	for character in characters.get_all():
 		_show_character(character)
-	characters.added.connect(_on_character_created)
-	characters.removed.connect(_on_character_deleted)
+	characters.created.connect(_on_character_created)
+	characters.deleted.connect(_on_character_deleted)
 	characters.renamed.connect(_refresh_name)
 
 

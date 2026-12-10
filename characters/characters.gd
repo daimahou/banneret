@@ -3,8 +3,8 @@ class_name Characters
 extends RefCounted
 
 signal changed
-signal added(character: Character)
-signal removed(character: Character)
+signal created(character: Character)
+signal deleted(character: Character)
 signal renamed(character: Character)
 
 const NEW_NAME := "New character"
@@ -53,7 +53,7 @@ func create() -> Character:
 	character.uid = ResourceUID.create_id()
 	character.name = NEW_NAME
 	_characters.append(character)
-	added.emit(character)
+	created.emit(character)
 	changed.emit()
 	return character
 
@@ -62,7 +62,7 @@ func delete(character: Character) -> void:
 	if character not in _characters:
 		return
 	_characters.erase(character)
-	removed.emit(character)
+	deleted.emit(character)
 	changed.emit()
 
 
