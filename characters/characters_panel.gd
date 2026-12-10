@@ -37,7 +37,9 @@ func _create_character() -> void:
 	var row := _add_row(_characters.create())
 	row.select(0)
 	_tree.scroll_to_item(row)
-	_tree.edit_selected(true)
+	await get_tree().process_frame
+	if _tree.get_selected() == row:
+		_tree.edit_selected(true)
 
 
 func _rename_edited_character() -> void:
