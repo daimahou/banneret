@@ -62,7 +62,7 @@ func _open_characters_panel() -> CharactersPanel:
 	add_child(main)
 	var dock := main.get_node("%Dock") as Dock
 	dock.apply_layout(DockLayout.create_from_dictionary({"root": {"panels": ["Characters"]}}))
-	return dock.find_child("Characters", true, false) as CharactersPanel
+	return dock.find_child("CharactersPanel", true, false) as CharactersPanel
 
 
 func _close_workstation(panel: CharactersPanel) -> void:

@@ -20,7 +20,6 @@ func _ready() -> void:
 	_characters = Characters.read_file(characters_path)
 	_characters.changed.connect(_write_characters)
 	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
-	characters_panel.name = "Characters"
 	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
 	_dock.initialize_panels(panels)
 	characters_panel.show_characters(_characters)
