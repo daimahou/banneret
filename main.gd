@@ -1,6 +1,6 @@
 extends Control
 
-const PANEL_NAMES: Array[StringName] = [&"Combat", &"Loadout", &"Shop", &"Characters"]
+const PANEL_NAMES: Array[StringName] = [&"Characters"]
 const CHARACTERS_PANEL := preload("res://characters/characters_panel.tscn")
 
 var layouts_path := "user://layouts.json"
@@ -21,9 +21,7 @@ func _ready() -> void:
 	_characters.changed.connect(_write_characters)
 	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
 	characters_panel.name = "Characters"
-	var panels: Dictionary[StringName, Control] = {}
-	for panel_name in PANEL_NAMES:
-		panels[panel_name] = characters_panel if panel_name == &"Characters" else _create_placeholder_panel(panel_name)
+	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
 	_dock.initialize_panels(panels)
 	characters_panel.show_characters(_characters)
 	_connect_rail(_stats_rail, _stats_rail_button)
@@ -35,15 +33,6 @@ func _ready() -> void:
 	_layout_selector.library_changed.connect(_write_layouts)
 	_dock.layout_changed.connect(_layout_selector.update_modified)
 	_dock.layout_changed.connect(_write_layouts)
-
-
-func _create_placeholder_panel(panel_name: StringName) -> Label:
-	var panel := Label.new()
-	panel.name = panel_name
-	panel.text = panel_name
-	panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	return panel
 
 
 func _connect_rail(rail: Rail, open_button: Button) -> void:
