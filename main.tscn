@@ -5,6 +5,7 @@
 [ext_resource type="Theme" uid="uid://cnxmudr8vpmis" path="res://main_theme.tres" id="3_theme"]
 [ext_resource type="Script" uid="uid://bvonogbp4ny2c" path="res://workstation/rail.gd" id="4_rail"]
 [ext_resource type="PackedScene" path="res://workstation/rail_header.tscn" id="5_rail_header"]
+[ext_resource type="PackedScene" path="res://workstation/layout_selector.tscn" id="6_layout_selector"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar"]
 content_margin_left = 8.0
@@ -130,6 +131,10 @@ flat = true
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
+
+[node name="LayoutSelector" parent="Column/BottomBar/Row" instance=ExtResource("6_layout_selector")]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="InspectorRailButton" type="Button" parent="Column/BottomBar/Row"]
 unique_name_in_owner = true

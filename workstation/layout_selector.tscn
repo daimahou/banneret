@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://workstation/layout_selector.gd" id="1_script"]
+
+[node name="LayoutSelector" type="Button"]
+focus_mode = 0
+theme_type_variation = &"BarButton"
+tooltip_text = "Layouts. Right-click for Duplicate, Rename, Delete, Save and Save as."
+text = "Default  ▴"
+flat = true
+script = ExtResource("1_script")
+
+[node name="List" type="PopupPanel" parent="."]
+
+[node name="Rows" type="VBoxContainer" parent="List"]
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 4.0
+offset_bottom = 4.0
+theme_override_constants/separation = 0
+
+[node name="Menu" type="PopupMenu" parent="List"]
+item_count = 6
+item_0/text = "Duplicate"
+item_0/id = 0
+item_1/text = "Rename…"
+item_1/id = 4
+item_2/text = "Delete"
+item_2/id = 1
+item_3/id = 5
+item_3/separator = true
+item_4/text = "Save"
+item_4/id = 2
+item_5/text = "Save as…"
+item_5/id = 3
+
+[node name="NameDialog" type="ConfirmationDialog" parent="."]
+title = "Save layout as"
+
+[node name="NameEdit" type="LineEdit" parent="NameDialog"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 232.0
+offset_bottom = 39.0
+placeholder_text = "Layout name"
