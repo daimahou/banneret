@@ -1,8 +1,13 @@
-# The dock's arrangement: tab groups in splits, and the group maximised over them.
+# The dock's arrangement: tab groups in splits at the centre and on each rail, and the centre group maximised over the others.
 class_name DockLayout
 extends RefCounted
 
+const RAIL_KEYS: Dictionary[Side, String] = {SIDE_LEFT: "left", SIDE_RIGHT: "right"}
+
 var root: DockArea = DockGroup.new()
+var rail_roots: Dictionary[Side, DockArea] = {SIDE_LEFT: DockGroup.new(), SIDE_RIGHT: DockGroup.new()}
+# Zero for a rail at its minimum width.
+var rail_widths: Dictionary[Side, int] = {SIDE_LEFT: 0, SIDE_RIGHT: 0}
 # Null when no group is maximised.
 var maximised_group: DockGroup
 
@@ -10,7 +15,12 @@ var maximised_group: DockGroup
 static func create_from_dictionary(data: Dictionary) -> DockLayout:
 	var layout := DockLayout.new()
 	layout.root = _create_area(data.get("root", {}))
-	var groups := layout.get_groups()
+	var rails_data: Dictionary = data.get("rails", {})
+	var widths_data: Dictionary = data.get("rail_widths", {})
+	for side in RAIL_KEYS:
+		layout.rail_roots[side] = _create_area(rails_data.get(RAIL_KEYS[side], {}))
+		layout.rail_widths[side] = int(widths_data.get(RAIL_KEYS[side], 0))
+	var groups := layout.get_center_groups()
 	var maximised_index := int(data.get("maximised", -1))
 	if maximised_index >= 0 and maximised_index < groups.size():
 		layout.maximised_group = groups[maximised_index]
@@ -96,17 +106,50 @@ static func _add_groups(area: DockArea, groups: Array[DockGroup]) -> void:
 
 
 func to_dictionary() -> Dictionary:
-	return {"root": _get_area_data(root, true), "maximised": get_groups().find(maximised_group)}
+	var maximised_index := get_center_groups().find(maximised_group)
+	return {
+		"root": _get_area_data(root, true),
+		"rails": _get_rails_data(true),
+		"rail_widths": _get_rail_widths_data(),
+		"maximised": maximised_index,
+	}
 
 
 # What a saved layout is compared on: its splits and groups, without which tabs are current or which group is maximised.
 func get_arrangement() -> Dictionary:
-	return _get_area_data(root, false)
+	return {"root": _get_area_data(root, false), "rails": _get_rails_data(false), "rail_widths": _get_rail_widths_data()}
+
+
+func _get_rail_widths_data() -> Dictionary:
+	var data := {}
+	for side in RAIL_KEYS:
+		data[RAIL_KEYS[side]] = rail_widths[side]
+	return data
+
+
+func _get_rails_data(has_current_tabs: bool) -> Dictionary:
+	var data := {}
+	for side in RAIL_KEYS:
+		data[RAIL_KEYS[side]] = _get_area_data(rail_roots[side], has_current_tabs)
+	return data
 
 
 func get_groups() -> Array[DockGroup]:
+	var groups := get_center_groups()
+	for side in RAIL_KEYS:
+		_add_groups(rail_roots[side], groups)
+	return groups
+
+
+func get_center_groups() -> Array[DockGroup]:
 	var groups: Array[DockGroup] = []
 	_add_groups(root, groups)
+	return groups
+
+
+func get_rail_groups(side: Side) -> Array[DockGroup]:
+	var groups: Array[DockGroup] = []
+	_add_groups(rail_roots[side], groups)
 	return groups
 
 
@@ -120,11 +163,13 @@ func find_group(panel_name: StringName) -> DockGroup:
 
 func open_panel(panel_name: StringName, group: DockGroup) -> void:
 	var open_group := find_group(panel_name)
-	if open_group:
-		open_group.current_tab = open_group.panel_names.find(panel_name)
-		return
-	group.panel_names.append(panel_name)
-	group.current_tab = group.panel_names.size() - 1
+	if open_group == group:
+		group.current_tab = group.panel_names.find(panel_name)
+	elif open_group:
+		move_panel_into(panel_name, group, group.panel_names.size())
+	else:
+		group.panel_names.append(panel_name)
+		group.current_tab = group.panel_names.size() - 1
 
 
 func close_panel(panel_name: StringName) -> void:
@@ -183,11 +228,16 @@ func toggle_maximised(group: DockGroup) -> void:
 
 
 func normalise() -> void:
-	root = _normalise(root)
-	if not root:
-		root = DockGroup.new()
-	if maximised_group not in get_groups():
+	root = _normalise_root(root)
+	for side in RAIL_KEYS:
+		rail_roots[side] = _normalise_root(rail_roots[side])
+	if maximised_group not in get_center_groups():
 		maximised_group = null
+
+
+static func _normalise_root(area: DockArea) -> DockArea:
+	var normalised := _normalise(area)
+	return normalised if normalised else DockGroup.new()
 
 
 func _remove_tab(group: DockGroup, tab_index: int) -> void:
@@ -197,9 +247,10 @@ func _remove_tab(group: DockGroup, tab_index: int) -> void:
 	group.current_tab = clampi(group.current_tab, 0, maxi(group.panel_names.size() - 1, 0))
 
 
-# Null for the root.
+# Null for a root.
 func _find_parent(area: DockArea) -> DockSplit:
 	var pending: Array[DockArea] = [root]
+	pending.append_array(rail_roots.values())
 	while not pending.is_empty():
 		var split := pending.pop_back() as DockSplit
 		if split and area in split.children:
@@ -211,7 +262,16 @@ func _find_parent(area: DockArea) -> DockSplit:
 
 func _replace(area: DockArea, replacement: DockArea, parent: DockSplit) -> void:
 	if not parent:
-		root = replacement
+		_replace_root(area, replacement)
 		return
 	parent.children[parent.children.find(area)] = replacement
 	parent.split_offsets = PackedInt32Array()
+
+
+func _replace_root(area: DockArea, replacement: DockArea) -> void:
+	if area == root:
+		root = replacement
+		return
+	for side in RAIL_KEYS:
+		if rail_roots[side] == area:
+			rail_roots[side] = replacement

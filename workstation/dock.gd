@@ -1,4 +1,4 @@
-# The centre of the workstation: tab groups in splits, rebuilt from its layout whenever the layout changes.
+# The workstation: tab groups in splits at the centre and on a rail each side, rebuilt from its layout whenever the layout changes.
 # Its panels sit in a layer above the groups and never leave the scene.
 class_name Dock
 extends MarginContainer
@@ -16,6 +16,11 @@ var _group_views: Array[DockGroupView] = []
 var _is_maximised := false
 # Null before a layout is shown.
 var _root_view: Control
+var _rail_views: Dictionary[Side, Control] = {}
+
+@onready var _center: MarginContainer = %Center
+@onready var _rails: Dictionary[Side, Rail] = {SIDE_LEFT: %LeftRail, SIDE_RIGHT: %RightRail}
+@onready var _rail_splits: Dictionary[Side, SplitContainer] = {SIDE_LEFT: %LeftRailSplit, SIDE_RIGHT: %RightRailSplit}
 
 
 func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
@@ -29,12 +34,22 @@ func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
 	add_child(_drop_overlay)
 	_drop_overlay.find_target = _find_drop_target
 	_drop_overlay.tab_dropped.connect(_drop_tab)
+	for side in _rails:
+		_rails[side].visibility_changed.connect(_show_rail_panels.bind(side))
+		_rail_splits[side].drag_ended.connect(_store_rail_width.bind(side))
 
 
 func apply_layout(layout: DockLayout) -> void:
 	layout.keep_panels(_panels.keys())
 	_layout = layout
+	for side in _rail_splits:
+		var offset := layout.rail_widths[side] * _get_rail_offset_sign(side)
+		_rail_splits[side].split_offsets = PackedInt32Array([offset])
 	_rebuild()
+
+
+func get_rail(side: Side) -> Rail:
+	return _rails[side]
 
 
 func get_closed_panel_names() -> Array[StringName]:
@@ -54,23 +69,47 @@ func get_open_panel_names() -> Array[StringName]:
 
 
 func _rebuild() -> void:
-	if _root_view:
-		remove_child(_root_view)
-		_root_view.queue_free()
+	for view: Control in [_root_view] + _rail_views.values():
+		if view:
+			view.get_parent().remove_child(view)
+			view.queue_free()
 	_group_views.clear()
 	var shown_area: DockArea = _layout.maximised_group if _layout.maximised_group else _layout.root
-	_root_view = _add_area_view(shown_area, self)
-	move_child(_panel_layer, -1)
-	move_child(_drop_overlay, -1)
-	var shown_groups := _layout.get_groups()
+	_root_view = _add_area_view(shown_area, _center)
+	var shown_groups := _layout.get_center_groups()
 	if _layout.maximised_group:
 		shown_groups.assign([_layout.maximised_group])
+	for side in _rails:
+		_add_rail_view(side)
+		shown_groups.append_array(_layout.get_rail_groups(side))
 	for panel_name in _panels:
 		if not shown_groups.any(func(group: DockGroup) -> bool: return panel_name in group.panel_names):
 			_panels[panel_name].hide()
+	for side in _rails:
+		_show_rail_panels(side)
 	if _is_maximised != (_layout.maximised_group != null):
 		_is_maximised = not _is_maximised
 		maximise_toggled.emit(_is_maximised)
+
+
+func _add_rail_view(side: Side) -> void:
+	var rail := _rails[side]
+	var first_group_index := _group_views.size()
+	_rail_views[side] = _add_area_view(_layout.rail_roots[side], rail)
+	for group_view in _group_views.slice(first_group_index):
+		group_view.remove_maximise()
+	var first_group_view := _group_views[first_group_index]
+	first_group_view.show_rail_buttons(rail.collapse_text, rail.is_pinned)
+	first_group_view.rail_collapsed.connect(rail.collapse)
+	first_group_view.rail_pin_toggled.connect(rail.set_pinned)
+	rail.pinned_changed.connect(first_group_view.show_pinned)
+
+
+func _show_rail_panels(side: Side) -> void:
+	for group in _layout.get_rail_groups(side):
+		for tab_index in group.panel_names.size():
+			var is_current_tab := tab_index == group.current_tab
+			_panels[group.panel_names[tab_index]].visible = _rails[side].visible and is_current_tab
 
 
 func _add_area_view(area: DockArea, parent: Control) -> Control:
@@ -144,7 +183,7 @@ func _find_drop_target(overlay_point: Vector2) -> DockDropTarget:
 	var point := _drop_overlay.get_global_transform() * overlay_point
 	for group_view in _group_views:
 		var group_rect := group_view.get_global_rect()
-		if group_rect.has_point(point):
+		if group_view.is_visible_in_tree() and group_rect.has_point(point):
 			var target := _create_drop_target(group_view, group_rect, point)
 			target.rect.position -= _drop_overlay.global_position
 			return target
@@ -163,6 +202,16 @@ func _create_drop_target(group_view: DockGroupView, group_rect: Rect2, point: Ve
 		target.side = edge_side as Side
 		target.rect = DockDropTarget.get_half(group_rect, target.side)
 	return target
+
+
+func _get_rail_offset_sign(side: Side) -> int:
+	return 1 if side == SIDE_LEFT else -1
+
+
+func _store_rail_width(side: Side) -> void:
+	var offset := _rail_splits[side].split_offsets[0]
+	_layout.rail_widths[side] = maxi(0, offset * _get_rail_offset_sign(side))
+	layout_changed.emit()
 
 
 func _store_split_offsets(split: DockSplit, split_view: SplitContainer) -> void:

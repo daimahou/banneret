@@ -9,10 +9,8 @@ var _layouts: LayoutLibrary
 var _characters: Characters
 
 @onready var _dock: Dock = %Dock
-@onready var _stats_rail: Rail = %StatsRail
-@onready var _inspector_rail: Rail = %InspectorRail
-@onready var _stats_rail_button: Button = %StatsRailButton
-@onready var _inspector_rail_button: Button = %InspectorRailButton
+@onready var _left_rail_button: Button = %LeftRailButton
+@onready var _right_rail_button: Button = %RightRailButton
 @onready var _layout_selector: LayoutSelector = %LayoutSelector
 
 
@@ -23,8 +21,8 @@ func _ready() -> void:
 	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
 	_dock.initialize_panels(panels)
 	characters_panel.show_characters(_characters)
-	_connect_rail(_stats_rail, _stats_rail_button)
-	_connect_rail(_inspector_rail, _inspector_rail_button)
+	_connect_rail(_dock.get_rail(SIDE_LEFT), _left_rail_button)
+	_connect_rail(_dock.get_rail(SIDE_RIGHT), _right_rail_button)
 	_layouts = LayoutLibrary.read_file(layouts_path, PANEL_NAMES)
 	_dock.apply_layout(_layouts.working)
 	_layout_selector.show_library(_layouts)

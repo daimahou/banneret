@@ -1,10 +1,8 @@
 [gd_scene format=3 uid="uid://cnrv7yltd8s3s"]
 
 [ext_resource type="Script" uid="uid://dbj658jbsuh0l" path="res://main.gd" id="1_main"]
-[ext_resource type="Script" uid="uid://ddi7fuqa6rsyw" path="res://workstation/dock.gd" id="2_dock"]
+[ext_resource type="PackedScene" path="res://workstation/dock.tscn" id="2_dock"]
 [ext_resource type="Theme" uid="uid://cnxmudr8vpmis" path="res://main_theme.tres" id="3_theme"]
-[ext_resource type="Script" uid="uid://bvonogbp4ny2c" path="res://workstation/rail.gd" id="4_rail"]
-[ext_resource type="PackedScene" path="res://workstation/rail_header.tscn" id="5_rail_header"]
 [ext_resource type="PackedScene" path="res://workstation/layout_selector.tscn" id="6_layout_selector"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar"]
@@ -54,60 +52,9 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="Workstation" type="HSplitContainer" parent="Column/Margins"]
-layout_mode = 2
-
-[node name="StatsRail" type="PanelContainer" parent="Column/Margins/Workstation"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 0)
-layout_mode = 2
-theme_type_variation = &"DockFrame"
-script = ExtResource("4_rail")
-
-[node name="Column" type="VBoxContainer" parent="Column/Margins/Workstation/StatsRail"]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Header" parent="Column/Margins/Workstation/StatsRail/Column" instance=ExtResource("5_rail_header")]
-layout_mode = 2
-title = "Stats"
-collapse_text = "«"
-
-[node name="Placeholder" type="Label" parent="Column/Margins/Workstation/StatsRail/Column"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "No stats yet"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Dock" type="MarginContainer" parent="Column/Margins/Workstation" unique_id=2056350403]
+[node name="Dock" parent="Column/Margins" unique_id=2056350403 instance=ExtResource("2_dock")]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-script = ExtResource("2_dock")
-
-[node name="InspectorRail" type="PanelContainer" parent="Column/Margins/Workstation"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 0)
-layout_mode = 2
-theme_type_variation = &"DockFrame"
-script = ExtResource("4_rail")
-
-[node name="Column" type="VBoxContainer" parent="Column/Margins/Workstation/InspectorRail"]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Header" parent="Column/Margins/Workstation/InspectorRail/Column" instance=ExtResource("5_rail_header")]
-layout_mode = 2
-title = "Inspector"
-collapse_text = "»"
-
-[node name="Placeholder" type="Label" parent="Column/Margins/Workstation/InspectorRail/Column"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "Nothing to inspect"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="BottomBar" type="PanelContainer" parent="Column"]
 custom_minimum_size = Vector2(0, 28)
@@ -117,14 +64,14 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_bar")
 [node name="Row" type="HBoxContainer" parent="Column/BottomBar"]
 layout_mode = 2
 
-[node name="StatsRailButton" type="Button" parent="Column/BottomBar/Row"]
+[node name="LeftRailButton" type="Button" parent="Column/BottomBar/Row"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-tooltip_text = "Show the Stats panel"
+tooltip_text = "Show the left rail"
 focus_mode = 0
 theme_type_variation = &"BarButton"
-text = "Stats »"
+text = "Left rail »"
 flat = true
 
 [node name="Spacer" type="Control" parent="Column/BottomBar/Row"]
@@ -136,14 +83,14 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="InspectorRailButton" type="Button" parent="Column/BottomBar/Row"]
+[node name="RightRailButton" type="Button" parent="Column/BottomBar/Row"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-tooltip_text = "Show the Inspector panel"
+tooltip_text = "Show the right rail"
 focus_mode = 0
 theme_type_variation = &"BarButton"
-text = "« Inspector"
+text = "« Right rail"
 flat = true
 
 [node name="Frame" type="Panel" parent="." unique_id=1345388346]

@@ -45,6 +45,23 @@ tooltip_text = "Maximise"
 text = "⤢"
 flat = true
 
+[node name="PinButton" type="Button" parent="Column/Header/Row"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Unpin"
+toggle_mode = true
+button_pressed = true
+text = "◉"
+flat = true
+
+[node name="CollapseButton" type="Button" parent="Column/Header/Row"]
+visible = false
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Collapse"
+flat = true
+
 [node name="Slot" type="Control" parent="Column"]
 layout_mode = 2
 size_flags_vertical = 3
