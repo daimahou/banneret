@@ -2,6 +2,8 @@ class_name CharactersPanel
 extends MarginContainer
 
 var _characters: Characters
+var _character_to_name: Character
+var _row_to_delete: TreeItem
 
 @onready var _tree: Tree = %Tree
 @onready var _delete_button: Button = %DeleteButton
@@ -15,7 +17,7 @@ func _ready() -> void:
 	_tree.item_edited.connect(_rename_edited_character)
 	%CreateButton.pressed.connect(_create_character)
 	_delete_button.pressed.connect(_ask_to_delete)
-	_delete_dialog.confirmed.connect(_delete_selected_character)
+	_delete_dialog.confirmed.connect(_delete_row)
 	_delete_dialog.get_ok_button().theme_type_variation = &"DialogButton"
 	_delete_dialog.get_cancel_button().theme_type_variation = &"DialogButton"
 
@@ -34,16 +36,17 @@ func _add_row(character: Character) -> TreeItem:
 
 
 func _create_character() -> void:
-	var character := _characters.create()
-	var row := _add_row(character)
+	_character_to_name = _characters.create()
+	var row := _add_row(_character_to_name)
 	row.select(0)
 	_tree.scroll_to_item(row)
-	get_tree().process_frame.connect(_edit_name_if_selected.bind(character), CONNECT_ONE_SHOT)
+	if not get_tree().process_frame.is_connected(_edit_new_character_name):
+		get_tree().process_frame.connect(_edit_new_character_name, CONNECT_ONE_SHOT)
 
 
-func _edit_name_if_selected(character: Character) -> void:
+func _edit_new_character_name() -> void:
 	var row := _tree.get_selected()
-	if row and row.get_metadata(0) == character:
+	if row and row.get_metadata(0) == _character_to_name and _tree.is_visible_in_tree():
 		_tree.edit_selected(true)
 
 
@@ -55,15 +58,14 @@ func _rename_edited_character() -> void:
 
 
 func _ask_to_delete() -> void:
-	var row := _tree.get_selected()
-	if not row:
+	_row_to_delete = _tree.get_selected()
+	if not _row_to_delete:
 		return
-	_delete_dialog.dialog_text = "Delete %s?" % row.get_text(0)
+	_delete_dialog.dialog_text = "Delete %s?" % _row_to_delete.get_text(0)
 	_delete_dialog.popup_centered()
 
 
-func _delete_selected_character() -> void:
-	var row := _tree.get_selected()
-	_characters.delete(row.get_metadata(0))
-	row.free()
+func _delete_row() -> void:
+	_characters.delete(_row_to_delete.get_metadata(0))
+	_row_to_delete.free()
 	_delete_button.disabled = true

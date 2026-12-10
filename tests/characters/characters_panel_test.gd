@@ -55,6 +55,34 @@ func test_delete_removes_the_character_only_once_confirmed() -> void:
 	assert_bool(delete_button.disabled).is_true()
 
 
+func test_create_opens_the_name_editor_on_the_new_row_next_frame() -> void:
+	var panel := _open_characters_panel()
+	_press(panel, "%CreateButton")
+	_press(panel, "%CreateButton")
+	await get_tree().process_frame
+	var tree := panel.get_node("%Tree") as Tree
+	assert_object(tree.get_selected()).is_same(_get_rows(panel)[1])
+	assert_bool(_is_name_editor_open(tree)).is_true()
+
+
+func test_activating_a_row_opens_the_name_editor() -> void:
+	var panel := _open_characters_panel()
+	_press(panel, "%CreateButton")
+	_rename_selected(panel, "Aldric")
+	var tree := panel.get_node("%Tree") as Tree
+	assert_bool(_is_name_editor_open(tree)).is_false()
+	tree.item_activated.emit()
+	assert_bool(_is_name_editor_open(tree)).is_true()
+
+
+func test_closing_the_panel_before_its_name_editor_opens_keeps_the_new_character() -> void:
+	var panel := _open_characters_panel()
+	_press(panel, "%CreateButton")
+	_close_workstation(panel)
+	await get_tree().process_frame
+	assert_array(_get_saved_names()).contains_exactly([Characters.NEW_NAME])
+
+
 func _open_characters_panel() -> CharactersPanel:
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
 	main.set("layouts_path", _layouts_path)
@@ -82,6 +110,11 @@ func _rename_selected(panel: CharactersPanel, new_name: String) -> void:
 	var editor := _find_line_edit(tree)
 	editor.text = new_name
 	editor.text_submitted.emit(new_name)
+
+
+func _is_name_editor_open(tree: Tree) -> bool:
+	var editor := _find_line_edit(tree)
+	return editor != null and editor.get_window().visible
 
 
 func _find_line_edit(node: Node) -> LineEdit:
