@@ -35,7 +35,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("2_dock")
 
-[node name="Frame" type="Panel" parent="."]
+[node name="Frame" type="Panel" parent="." unique_id=1345388346]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -44,3 +44,4 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_frame")
+metadata/_edit_lock_ = true
