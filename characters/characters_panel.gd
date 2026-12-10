@@ -5,6 +5,9 @@ signal create_requested
 signal rename_requested(character: Character, new_name: String)
 signal delete_requested(character: Character)
 
+const SCENE := preload("res://characters/characters_panel.tscn")
+
+var _characters: Characters
 var _rows: Dictionary[Character, TreeItem] = {}
 var _is_creating := false
 var _character_to_name: Character
@@ -25,14 +28,17 @@ func _ready() -> void:
 	_delete_dialog.confirmed.connect(_request_delete)
 	_delete_dialog.get_ok_button().theme_type_variation = &"DialogButton"
 	_delete_dialog.get_cancel_button().theme_type_variation = &"DialogButton"
-
-
-func show_characters(characters: Characters) -> void:
-	for character in characters.get_all():
+	for character in _characters.get_all():
 		_show_character(character)
-	characters.created.connect(_on_character_created)
-	characters.deleted.connect(_on_character_deleted)
-	characters.renamed.connect(_refresh_name)
+	_characters.created.connect(_on_character_created)
+	_characters.deleted.connect(_on_character_deleted)
+	_characters.renamed.connect(_refresh_name)
+
+
+static func create(characters: Characters) -> CharactersPanel:
+	var panel: CharactersPanel = SCENE.instantiate()
+	panel._characters = characters
+	return panel
 
 
 func _show_character(character: Character) -> TreeItem:

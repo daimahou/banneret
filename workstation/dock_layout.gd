@@ -39,8 +39,8 @@ static func _create_area(data: Dictionary) -> DockArea:
 		area = split
 	else:
 		var group := DockGroup.new()
-		for panel_name: String in data.get("panels", []):
-			group.panel_names.append(StringName(panel_name))
+		for type: String in data.get("panels", []):
+			group.tabs.append(_create_tab(StringName(type)))
 		group.current_tab = int(data.get("current_tab", 0))
 		area = group
 	area.stretch_ratio = float(data.get("ratio", 1.0))
@@ -59,7 +59,7 @@ static func _get_area_data(area: DockArea, has_current_tabs: bool) -> Dictionary
 		data["children"] = children_data
 	else:
 		var group := area as DockGroup
-		data["panels"] = group.panel_names.map(func(panel_name: StringName) -> String: return String(panel_name))
+		data["panels"] = group.tabs.map(func(tab: DockTab) -> String: return String(tab.type))
 		if has_current_tabs:
 			data["current_tab"] = group.current_tab
 	return data
@@ -67,7 +67,7 @@ static func _get_area_data(area: DockArea, has_current_tabs: bool) -> Dictionary
 
 static func _normalise(area: DockArea) -> DockArea:
 	if area is DockGroup:
-		return null if (area as DockGroup).panel_names.is_empty() else area
+		return null if (area as DockGroup).tabs.is_empty() else area
 	var split := area as DockSplit
 	var children: Array[DockArea] = []
 	for child in split.children:
@@ -95,6 +95,12 @@ static func _scale_children_ratios(split: DockSplit) -> void:
 		ratio_sum += child.stretch_ratio
 	for child in split.children:
 		child.stretch_ratio *= split.stretch_ratio / ratio_sum
+
+
+static func _create_tab(type: StringName) -> DockTab:
+	var tab := DockTab.new()
+	tab.type = type
+	return tab
 
 
 static func _add_groups(area: DockArea, groups: Array[DockGroup]) -> void:
@@ -153,49 +159,50 @@ func get_rail_groups(side: Side) -> Array[DockGroup]:
 	return groups
 
 
-# Null for a closed panel.
-func find_group(panel_name: StringName) -> DockGroup:
+# Null for a tab not in the layout.
+func find_group(tab: DockTab) -> DockGroup:
 	for group in get_groups():
-		if panel_name in group.panel_names:
+		if tab in group.tabs:
 			return group
 	return null
 
 
-func open_panel(panel_name: StringName, group: DockGroup) -> void:
-	var open_group := find_group(panel_name)
-	if open_group == group:
-		group.current_tab = group.panel_names.find(panel_name)
-	elif open_group:
-		move_panel_into(panel_name, group, group.panel_names.size())
-	else:
-		group.panel_names.append(panel_name)
-		group.current_tab = group.panel_names.size() - 1
+func get_tabs() -> Array[DockTab]:
+	var tabs: Array[DockTab] = []
+	for group in get_groups():
+		tabs.append_array(group.tabs)
+	return tabs
 
 
-func close_panel(panel_name: StringName) -> void:
-	var group := find_group(panel_name)
-	_remove_tab(group, group.panel_names.find(panel_name))
+func add_tab(type: StringName, group: DockGroup) -> void:
+	group.tabs.append(_create_tab(type))
+	group.current_tab = group.tabs.size() - 1
+
+
+func close_tab(tab: DockTab) -> void:
+	var group := find_group(tab)
+	_remove_tab(group, group.tabs.find(tab))
 	normalise()
 
 
-func move_panel_into(panel_name: StringName, group: DockGroup, tab_index: int) -> void:
-	var source := find_group(panel_name)
-	var source_tab := source.panel_names.find(panel_name)
+func move_tab_into(tab: DockTab, group: DockGroup, tab_index: int) -> void:
+	var source := find_group(tab)
+	var source_tab := source.tabs.find(tab)
 	_remove_tab(source, source_tab)
 	if source == group and source_tab < tab_index:
 		tab_index -= 1
-	group.panel_names.insert(clampi(tab_index, 0, group.panel_names.size()), panel_name)
-	group.current_tab = group.panel_names.find(panel_name)
+	group.tabs.insert(clampi(tab_index, 0, group.tabs.size()), tab)
+	group.current_tab = group.tabs.find(tab)
 	normalise()
 
 
-func move_panel_beside(panel_name: StringName, group: DockGroup, side: Side) -> void:
-	var source := find_group(panel_name)
-	if source == group and group.panel_names.size() == 1:
+func move_tab_beside(tab: DockTab, group: DockGroup, side: Side) -> void:
+	var source := find_group(tab)
+	if source == group and group.tabs.size() == 1:
 		return
-	_remove_tab(source, source.panel_names.find(panel_name))
+	_remove_tab(source, source.tabs.find(tab))
 	var new_group := DockGroup.new()
-	new_group.panel_names = [panel_name]
+	new_group.tabs = [tab]
 	var is_vertical := side == SIDE_TOP or side == SIDE_BOTTOM
 	var is_before := side == SIDE_LEFT or side == SIDE_TOP
 	var parent := _find_parent(group)
@@ -215,11 +222,11 @@ func move_panel_beside(panel_name: StringName, group: DockGroup, side: Side) -> 
 	normalise()
 
 
-func keep_panels(panel_names: Array[StringName]) -> void:
+func keep_types(types: Array[StringName]) -> void:
 	for group in get_groups():
-		for panel_name in group.panel_names.duplicate():
-			if panel_name not in panel_names:
-				_remove_tab(group, group.panel_names.find(panel_name))
+		for tab in group.tabs.duplicate():
+			if tab.type not in types:
+				_remove_tab(group, group.tabs.find(tab))
 	normalise()
 
 
@@ -241,10 +248,10 @@ static func _normalise_root(area: DockArea) -> DockArea:
 
 
 func _remove_tab(group: DockGroup, tab_index: int) -> void:
-	group.panel_names.remove_at(tab_index)
+	group.tabs.remove_at(tab_index)
 	if tab_index < group.current_tab:
 		group.current_tab -= 1
-	group.current_tab = clampi(group.current_tab, 0, maxi(group.panel_names.size() - 1, 0))
+	group.current_tab = clampi(group.current_tab, 0, maxi(group.tabs.size() - 1, 0))
 
 
 # Null for a root.

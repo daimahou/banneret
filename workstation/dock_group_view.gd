@@ -2,8 +2,8 @@
 class_name DockGroupView
 extends PanelContainer
 
-signal panel_opened(panel_name: StringName)
-signal panel_closed(panel_name: StringName)
+signal panel_type_chosen(type: StringName)
+signal tab_closed(tab: DockTab)
 signal maximise_toggled
 signal tab_switched
 signal rail_collapsed
@@ -12,7 +12,7 @@ signal rail_pin_toggled(is_pinned: bool)
 enum Option { MAXIMISE, CLOSE }
 
 var _group: DockGroup
-var _panels: Dictionary[StringName, Control] = {}
+var _panels: Dictionary[DockTab, Control] = {}
 
 @onready var _tab_bar: TabBar = $Column/Header/Row/TabBar
 @onready var _open_button: MenuButton = $Column/Header/Row/OpenButton
@@ -23,12 +23,12 @@ var _panels: Dictionary[StringName, Control] = {}
 @onready var _slot: DockPanelSlot = $Column/Slot
 
 
-func show_group(group: DockGroup, panels: Dictionary[StringName, Control], is_maximised: bool) -> void:
+func show_group(group: DockGroup, panels: Dictionary[DockTab, Control], is_maximised: bool) -> void:
 	_group = group
 	_panels = panels
-	for panel_name in group.panel_names:
-		_tab_bar.add_tab(panel_name)
-	if not group.panel_names.is_empty():
+	for tab in group.tabs:
+		_tab_bar.add_tab(tab.type)
+	if not group.tabs.is_empty():
 		_tab_bar.current_tab = group.current_tab
 	_tab_bar.tab_changed.connect(_switch_tab)
 	_tab_bar.set_drag_forwarding(_get_tab_drag_data, Callable(), Callable())
@@ -37,18 +37,15 @@ func show_group(group: DockGroup, panels: Dictionary[StringName, Control], is_ma
 	_maximise_button.text = "⤡" if is_maximised else "⤢"
 	_maximise_button.tooltip_text = "Restore" if is_maximised else "Maximise"
 	_maximise_button.pressed.connect(maximise_toggled.emit)
-	_open_button.get_popup().index_pressed.connect(_open_menu_item)
+	_open_button.get_popup().index_pressed.connect(_choose_panel_type)
 	_add_options(is_maximised)
 
 
-func add_open_menu_section(title: String, panel_names: Array[StringName]) -> void:
-	if panel_names.is_empty():
-		return
+func show_panel_types(types: Array[StringName]) -> void:
 	var popup := _open_button.get_popup()
-	popup.add_separator(title)
-	for panel_name in panel_names:
-		popup.add_item(panel_name)
-		popup.set_item_metadata(popup.item_count - 1, panel_name)
+	for type in types:
+		popup.add_item(type)
+		popup.set_item_metadata(popup.item_count - 1, type)
 
 
 func remove_maximise() -> void:
@@ -85,7 +82,7 @@ func _add_options(is_maximised: bool) -> void:
 	var popup := _options_button.get_popup()
 	popup.add_item("Restore" if is_maximised else "Maximise", Option.MAXIMISE)
 	popup.add_item("Close", Option.CLOSE)
-	popup.set_item_disabled(popup.get_item_index(Option.CLOSE), _group.panel_names.is_empty())
+	popup.set_item_disabled(popup.get_item_index(Option.CLOSE), _group.tabs.is_empty())
 	popup.id_pressed.connect(_choose_option)
 
 
@@ -96,12 +93,12 @@ func _choose_option(option: Option) -> void:
 		_close_tab(_group.current_tab)
 
 
-func _open_menu_item(item_index: int) -> void:
-	panel_opened.emit(_open_button.get_popup().get_item_metadata(item_index))
+func _choose_panel_type(item_index: int) -> void:
+	panel_type_chosen.emit(_open_button.get_popup().get_item_metadata(item_index))
 
 
 func _close_tab(tab_index: int) -> void:
-	panel_closed.emit(_group.panel_names[tab_index])
+	tab_closed.emit(_group.tabs[tab_index])
 
 
 func _switch_tab(tab_index: int) -> void:
@@ -121,7 +118,7 @@ func get_tab_bar_global_rect() -> Rect2:
 # The group's tab count for a point past its last tab.
 func get_tab_index_at(global_point: Vector2) -> int:
 	var tab_index := _tab_bar.get_tab_idx_at_point(_tab_bar.get_global_transform().affine_inverse() * global_point)
-	return _group.panel_names.size() if tab_index == -1 else tab_index
+	return _group.tabs.size() if tab_index == -1 else tab_index
 
 
 func _get_tab_drag_data(at_position: Vector2) -> Variant:
@@ -129,15 +126,15 @@ func _get_tab_drag_data(at_position: Vector2) -> Variant:
 	if tab_index == -1:
 		return null
 	var preview := Label.new()
-	preview.text = _group.panel_names[tab_index]
+	preview.text = _group.tabs[tab_index].type
 	preview.theme_type_variation = &"DockTitle"
 	_tab_bar.set_drag_preview(preview)
-	return {DockDropOverlay.DRAG_KEY: _group.panel_names[tab_index]}
+	return {DockDropOverlay.DRAG_KEY: _group.tabs[tab_index]}
 
 
 func _show_current_panel() -> void:
-	var has_panels := not _group.panel_names.is_empty()
-	_slot.panel = _panels[_group.panel_names[_group.current_tab]] if has_panels else null
-	for panel_name in _group.panel_names:
-		var panel := _panels[panel_name]
+	var has_panels := not _group.tabs.is_empty()
+	_slot.panel = _panels[_group.tabs[_group.current_tab]] if has_panels else null
+	for tab in _group.tabs:
+		var panel := _panels[tab]
 		panel.visible = panel == _slot.panel

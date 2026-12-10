@@ -1,8 +1,5 @@
 extends Control
 
-const PANEL_NAMES: Array[StringName] = [&"Characters"]
-const CHARACTERS_PANEL := preload("res://characters/characters_panel.tscn")
-
 var layouts_path := "user://layouts.json"
 var characters_path := "user://characters.json"
 var _layouts: LayoutLibrary
@@ -19,22 +16,25 @@ func _ready() -> void:
 	if _characters.replace_invalid_uids():
 		_write_characters()
 	_characters.changed.connect(_write_characters)
-	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
-	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
-	_dock.initialize_panels(panels)
-	characters_panel.show_characters(_characters)
-	characters_panel.create_requested.connect(_characters.create)
-	characters_panel.rename_requested.connect(_characters.rename)
-	characters_panel.delete_requested.connect(_characters.delete)
+	var panel_factories: Dictionary[StringName, Callable] = {&"Characters": _create_characters_panel}
+	_dock.initialize(panel_factories)
 	_connect_rail(_dock.get_rail(SIDE_LEFT), _left_rail_button)
 	_connect_rail(_dock.get_rail(SIDE_RIGHT), _right_rail_button)
-	_layouts = LayoutLibrary.read_file(layouts_path, PANEL_NAMES)
+	_layouts = LayoutLibrary.read_file(layouts_path, panel_factories.keys())
 	_dock.apply_layout(_layouts.working)
 	_layout_selector.show_library(_layouts)
 	_layout_selector.layout_chosen.connect(_dock.apply_layout)
 	_layout_selector.library_changed.connect(_write_layouts)
 	_dock.layout_changed.connect(_layout_selector.update_modified)
 	_dock.layout_changed.connect(_write_layouts)
+
+
+func _create_characters_panel() -> CharactersPanel:
+	var panel := CharactersPanel.create(_characters)
+	panel.create_requested.connect(_characters.create)
+	panel.rename_requested.connect(_characters.rename)
+	panel.delete_requested.connect(_characters.delete)
+	return panel
 
 
 func _connect_rail(rail: Rail, open_button: Button) -> void:

@@ -110,10 +110,20 @@ func test_closing_the_panel_before_its_name_editor_opens_keeps_the_new_character
 	assert_array(_get_saved_names()).contains_exactly([Characters.NEW_NAME])
 
 
+func test_two_characters_tabs_in_the_workstation_stay_in_step() -> void:
+	var dock := _open_workstation()
+	dock._add_tab(&"Characters", dock._layout.get_groups()[0])
+	var panels: Array = dock._panels.values()
+	_press(panels[1], "%CreateButton")
+	_rename_selected(panels[1], "Aldric")
+	assert_array(_get_row_names(panels[0])).contains_exactly(["Aldric"])
+	assert_array(_get_saved_names()).contains_exactly(["Aldric"])
+
+
 func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 	var characters := Characters.new()
-	var first := _show_characters_panel(characters)
-	var second := _show_characters_panel(characters)
+	var first := _add_characters_panel(characters)
+	var second := _add_characters_panel(characters)
 	_press(first, "%CreateButton")
 	_press(second, "%CreateButton")
 	_rename_selected(first, "Aldric")
@@ -130,8 +140,8 @@ func test_two_panels_on_the_same_characters_stay_in_step() -> void:
 
 func test_only_the_panel_that_pressed_create_opens_the_name_editor() -> void:
 	var characters := Characters.new()
-	var creating := _show_characters_panel(characters)
-	var other := _show_characters_panel(characters)
+	var creating := _add_characters_panel(characters)
+	var other := _add_characters_panel(characters)
 	_press(creating, "%CreateButton")
 	for i in 4:
 		await get_tree().process_frame
@@ -142,7 +152,7 @@ func test_only_the_panel_that_pressed_create_opens_the_name_editor() -> void:
 
 func test_confirming_the_delete_of_a_character_already_deleted_changes_nothing() -> void:
 	var characters := Characters.new()
-	var panel := _show_characters_panel(characters)
+	var panel := _add_characters_panel(characters)
 	_press(panel, "%CreateButton")
 	_press(panel, "%CreateButton")
 	_get_rows(panel)[0].select(0)
@@ -154,11 +164,10 @@ func test_confirming_the_delete_of_a_character_already_deleted_changes_nothing()
 	assert_bool((panel.get_node("%DeleteButton") as Button).disabled).is_true()
 
 
-func _show_characters_panel(characters: Characters) -> CharactersPanel:
-	var panel: CharactersPanel = auto_free(preload("res://characters/characters_panel.tscn").instantiate())
+func _add_characters_panel(characters: Characters) -> CharactersPanel:
+	var panel: CharactersPanel = auto_free(CharactersPanel.create(characters))
 	panel.size = Vector2(300, 300)
 	add_child(panel)
-	panel.show_characters(characters)
 	panel.create_requested.connect(characters.create)
 	panel.rename_requested.connect(characters.rename)
 	panel.delete_requested.connect(characters.delete)
@@ -166,13 +175,16 @@ func _show_characters_panel(characters: Characters) -> CharactersPanel:
 
 
 func _open_characters_panel() -> CharactersPanel:
+	var dock := _open_workstation()
+	return dock._panels[dock._layout.get_tabs()[0]]
+
+
+func _open_workstation() -> Dock:
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
 	main.set("layouts_path", _layouts_path)
 	main.set("characters_path", _characters_path)
 	add_child(main)
-	var dock := main.get_node("%Dock") as Dock
-	dock.apply_layout(DockLayout.create_from_dictionary({"root": {"panels": ["Characters"]}}))
-	return dock.find_child("CharactersPanel", true, false) as CharactersPanel
+	return main.get_node("%Dock")
 
 
 func _close_workstation(panel: CharactersPanel) -> void:

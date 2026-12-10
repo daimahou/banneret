@@ -1,5 +1,5 @@
 # The workstation: tab groups in splits at the centre and on a rail each side, rebuilt from its layout whenever the layout changes.
-# Its panels sit in a layer above the groups and never leave the scene.
+# Each tab's panel sits in a layer above the groups from the moment its tab enters the layout until it leaves.
 class_name Dock
 extends MarginContainer
 
@@ -9,7 +9,8 @@ signal layout_changed
 const GROUP_VIEW_SCENE := preload("res://workstation/dock_group_view.tscn")
 
 var _layout: DockLayout
-var _panels: Dictionary[StringName, Control] = {}
+var _panel_factories: Dictionary[StringName, Callable] = {}
+var _panels: Dictionary[DockTab, Control] = {}
 var _panel_layer := Control.new()
 var _drop_overlay := DockDropOverlay.new()
 var _group_views: Array[DockGroupView] = []
@@ -23,14 +24,11 @@ var _rail_views: Dictionary[Side, Control] = {}
 @onready var _rail_splits: Dictionary[Side, SplitContainer] = {SIDE_LEFT: %LeftRailSplit, SIDE_RIGHT: %RightRailSplit}
 
 
-func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
-	assert(_panel_layer.get_parent() == null, "The dock's panels are initialized once.")
-	_panels = panels.duplicate()
+func initialize(panel_factories: Dictionary[StringName, Callable]) -> void:
+	assert(_panel_layer.get_parent() == null, "The dock is initialized once.")
+	_panel_factories = panel_factories.duplicate()
 	_panel_layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_panel_layer)
-	for panel in _panels.values():
-		panel.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
-		_panel_layer.add_child(panel)
 	add_child(_drop_overlay)
 	_drop_overlay.find_target = _find_drop_target
 	_drop_overlay.tab_dropped.connect(_drop_tab)
@@ -40,7 +38,7 @@ func initialize_panels(panels: Dictionary[StringName, Control]) -> void:
 
 
 func apply_layout(layout: DockLayout) -> void:
-	layout.keep_panels(_panels.keys())
+	layout.keep_types(_panel_factories.keys())
 	_layout = layout
 	for side in _rail_splits:
 		var offset := layout.rail_widths[side] * _get_rail_offset_sign(side)
@@ -52,28 +50,13 @@ func get_rail(side: Side) -> Rail:
 	return _rails[side]
 
 
-func get_closed_panel_names() -> Array[StringName]:
-	var closed_panel_names: Array[StringName] = []
-	for panel_name in _panels:
-		if not _layout.find_group(panel_name):
-			closed_panel_names.append(panel_name)
-	return closed_panel_names
-
-
-func get_open_panel_names() -> Array[StringName]:
-	var open_panel_names: Array[StringName] = []
-	for panel_name in _panels:
-		if _layout.find_group(panel_name):
-			open_panel_names.append(panel_name)
-	return open_panel_names
-
-
 func _rebuild() -> void:
 	for view: Control in [_root_view] + _rail_views.values():
 		if view:
 			view.get_parent().remove_child(view)
 			view.queue_free()
 	_group_views.clear()
+	_sync_panels()
 	var shown_area: DockArea = _layout.maximised_group if _layout.maximised_group else _layout.root
 	_root_view = _add_area_view(shown_area, _center)
 	var shown_groups := _layout.get_center_groups()
@@ -82,14 +65,38 @@ func _rebuild() -> void:
 	for side in _rails:
 		_add_rail_view(side)
 		shown_groups.append_array(_layout.get_rail_groups(side))
-	for panel_name in _panels:
-		if not shown_groups.any(func(group: DockGroup) -> bool: return panel_name in group.panel_names):
-			_panels[panel_name].hide()
+	for tab in _panels:
+		if not shown_groups.any(func(group: DockGroup) -> bool: return tab in group.tabs):
+			_panels[tab].hide()
 	for side in _rails:
 		_show_rail_panels(side)
 	if _is_maximised != (_layout.maximised_group != null):
 		_is_maximised = not _is_maximised
 		maximise_toggled.emit(_is_maximised)
+
+
+func _sync_panels() -> void:
+	var tabs := _layout.get_tabs()
+	for tab in _panels.keys():
+		if tab not in tabs:
+			_remove_panel(tab)
+	for tab in tabs:
+		if not _panels.has(tab):
+			_add_panel(tab)
+
+
+func _add_panel(tab: DockTab) -> void:
+	var panel: Control = _panel_factories[tab.type].call()
+	panel.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	_panels[tab] = panel
+	_panel_layer.add_child(panel)
+
+
+func _remove_panel(tab: DockTab) -> void:
+	var panel := _panels[tab]
+	_panels.erase(tab)
+	_panel_layer.remove_child(panel)
+	panel.queue_free()
 
 
 func _add_rail_view(side: Side) -> void:
@@ -107,9 +114,9 @@ func _add_rail_view(side: Side) -> void:
 
 func _show_rail_panels(side: Side) -> void:
 	for group in _layout.get_rail_groups(side):
-		for tab_index in group.panel_names.size():
+		for tab_index in group.tabs.size():
 			var is_current_tab := tab_index == group.current_tab
-			_panels[group.panel_names[tab_index]].visible = _rails[side].visible and is_current_tab
+			_panels[group.tabs[tab_index]].visible = _rails[side].visible and is_current_tab
 
 
 func _add_area_view(area: DockArea, parent: Control) -> Control:
@@ -135,10 +142,9 @@ func _add_group_view(group: DockGroup, parent: Control) -> DockGroupView:
 	_add_view(group_view, group, parent)
 	group_view.show_group(group, _panels, group == _layout.maximised_group)
 	_group_views.append(group_view)
-	group_view.add_open_menu_section("Closed panels", get_closed_panel_names())
-	group_view.add_open_menu_section("Open panels", get_open_panel_names())
-	group_view.panel_opened.connect(_open_panel.bind(group))
-	group_view.panel_closed.connect(_close_panel)
+	group_view.show_panel_types(_panel_factories.keys())
+	group_view.panel_type_chosen.connect(_add_tab.bind(group))
+	group_view.tab_closed.connect(_close_tab)
 	group_view.maximise_toggled.connect(_toggle_maximised.bind(group))
 	group_view.tab_switched.connect(layout_changed.emit)
 	return group_view
@@ -151,14 +157,14 @@ func _add_view(view: Control, area: DockArea, parent: Control) -> void:
 	parent.add_child(view)
 
 
-func _open_panel(panel_name: StringName, group: DockGroup) -> void:
-	_layout.open_panel(panel_name, group)
+func _add_tab(type: StringName, group: DockGroup) -> void:
+	_layout.add_tab(type, group)
 	_rebuild()
 	layout_changed.emit()
 
 
-func _close_panel(panel_name: StringName) -> void:
-	_layout.close_panel(panel_name)
+func _close_tab(tab: DockTab) -> void:
+	_layout.close_tab(tab)
 	_rebuild()
 	layout_changed.emit()
 
@@ -169,11 +175,11 @@ func _toggle_maximised(group: DockGroup) -> void:
 	layout_changed.emit()
 
 
-func _drop_tab(panel_name: StringName, target: DockDropTarget) -> void:
+func _drop_tab(tab: DockTab, target: DockDropTarget) -> void:
 	if target.is_beside:
-		_layout.move_panel_beside(panel_name, target.group, target.side)
+		_layout.move_tab_beside(tab, target.group, target.side)
 	else:
-		_layout.move_panel_into(panel_name, target.group, target.tab_index)
+		_layout.move_tab_into(tab, target.group, target.tab_index)
 	_rebuild()
 	layout_changed.emit()
 
