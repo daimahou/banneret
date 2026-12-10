@@ -1,5 +1,5 @@
 class_name CharactersPanel
-extends VBoxContainer
+extends MarginContainer
 
 var _characters: Characters
 
