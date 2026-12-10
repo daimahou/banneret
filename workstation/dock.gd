@@ -66,7 +66,7 @@ func _rebuild() -> void:
 		shown_groups.assign([_layout.maximised_group])
 	for panel_name in _panels:
 		if not shown_groups.any(func(group: DockGroup) -> bool: return panel_name in group.panel_names):
-			DockPanelSlot.park(_panels[panel_name])
+			_panels[panel_name].hide()
 	if _is_maximised != (_layout.maximised_group != null):
 		_is_maximised = not _is_maximised
 		maximise_toggled.emit(_is_maximised)

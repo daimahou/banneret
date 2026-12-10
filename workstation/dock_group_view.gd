@@ -102,8 +102,8 @@ func _get_tab_drag_data(at_position: Vector2) -> Variant:
 
 
 func _show_current_panel() -> void:
-	for tab_index in _group.panel_names.size():
-		if tab_index != _group.current_tab:
-			DockPanelSlot.park(_panels[_group.panel_names[tab_index]])
 	var has_panels := not _group.panel_names.is_empty()
 	_slot.panel = _panels[_group.panel_names[_group.current_tab]] if has_panels else null
+	for panel_name in _group.panel_names:
+		var panel := _panels[panel_name]
+		panel.visible = panel == _slot.panel

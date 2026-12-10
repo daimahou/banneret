@@ -46,16 +46,28 @@ func test_rebuilding_the_dock_keeps_the_registered_panel() -> void:
 	add_child(main)
 	var dock := main.get_node("Dock") as Dock
 	var shop := dock.find_child("Shop", true, false) as Control
+	assert_bool(shop.is_visible_in_tree()).is_false()
 	var layout := _create_layout()
-	layout.move_panel_beside(&"Shop", layout.find_group(&"Combat"), SIDE_RIGHT)
+	var combat := layout.find_group(&"Combat")
+	layout.move_panel_beside(&"Shop", combat, SIDE_RIGHT)
 	dock.apply_layout(layout)
 	assert_object(_find_displayed_shop(dock)).is_same(shop)
+	assert_bool(shop.is_visible_in_tree()).is_true()
+	layout.toggle_maximised(combat)
+	dock.apply_layout(layout)
+	assert_bool(shop.is_visible_in_tree()).is_false()
+	layout.toggle_maximised(combat)
+	dock.apply_layout(layout)
+	assert_object(_find_displayed_shop(dock)).is_same(shop)
+	assert_bool(shop.is_visible_in_tree()).is_true()
 	layout.close_panel(&"Shop")
 	dock.apply_layout(layout)
 	assert_object(_find_displayed_shop(dock)).is_null()
+	assert_bool(shop.is_visible_in_tree()).is_false()
 	layout.open_panel(&"Shop", layout.find_group(&"Loadout"))
 	dock.apply_layout(layout)
 	assert_object(_find_displayed_shop(dock)).is_same(shop)
+	assert_bool(shop.is_visible_in_tree()).is_true()
 
 
 func _create_layout() -> DockLayout:

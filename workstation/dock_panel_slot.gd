@@ -1,23 +1,12 @@
 # Where a dock group shows its current panel. The panel stays in the dock's panel layer and is laid over the slot.
-# A panel not on show is parked far outside the window.
 class_name DockPanelSlot
 extends Control
-
-const PARKED_POSITION := Vector2(-100000, -100000)
 
 # Null for a group with no panels.
 var panel: Control:
 	set(value):
 		panel = value
 		_fit_panel()
-
-
-static func park(panel: Control) -> void:
-	panel.position = PARKED_POSITION
-
-
-static func is_parked(panel: Control) -> bool:
-	return panel.position == PARKED_POSITION
 
 
 func _ready() -> void:
