@@ -71,7 +71,7 @@ layout_mode = 2
 tooltip_text = "Show the left rail"
 focus_mode = 0
 theme_type_variation = &"BarButton"
-text = "Left rail »"
+text = "»"
 flat = true
 
 [node name="Spacer" type="Control" parent="Column/BottomBar/Row"]
@@ -90,7 +90,7 @@ layout_mode = 2
 tooltip_text = "Show the right rail"
 focus_mode = 0
 theme_type_variation = &"BarButton"
-text = "« Right rail"
+text = "«"
 flat = true
 
 [node name="Frame" type="Panel" parent="." unique_id=1345388346]
