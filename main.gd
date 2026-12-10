@@ -16,6 +16,8 @@ var _characters: Characters
 
 func _ready() -> void:
 	_characters = Characters.read_file(characters_path)
+	if _characters.replace_invalid_uids():
+		_write_characters()
 	_characters.changed.connect(_write_characters)
 	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
 	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}

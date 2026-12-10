@@ -71,20 +71,37 @@ func test_reading_back_a_written_file_keeps_uids() -> void:
 	assert_array(_get_uids(Characters.read_file(_path))).contains_exactly(_get_uids(_characters))
 
 
-func test_characters_saved_without_uids_keep_the_uids_they_are_given() -> void:
+func test_reading_keeps_invalid_uids_as_they_are() -> void:
 	_write_entries([{"name": "Aldric"}, {"name": "Brenna", "uid": "not a uid"}])
 	var uids := _get_uids(Characters.read_file(_path))
+	assert_array(uids).contains_exactly([ResourceUID.INVALID_ID, ResourceUID.INVALID_ID])
+
+
+func test_invalid_uids_are_replaced_with_distinct_ones() -> void:
+	_write_entries([{"name": "Aldric"}, {"name": "Brenna", "uid": "not a uid"}])
+	var characters := Characters.read_file(_path)
+	assert_bool(characters.replace_invalid_uids()).is_true()
+	var uids := _get_uids(characters)
 	assert_array(uids).not_contains([ResourceUID.INVALID_ID])
 	assert_int(uids[0]).is_not_equal(uids[1])
-	assert_array(_get_uids(Characters.read_file(_path))).contains_exactly(uids)
 
 
-func test_a_repeated_uid_is_replaced() -> void:
+func test_a_repeated_uid_is_replaced_after_its_first_use() -> void:
 	var uid := ResourceUID.id_to_text(ResourceUID.create_id())
 	_write_entries([{"name": "Aldric", "uid": uid}, {"name": "Brenna", "uid": uid}])
-	var uids := _get_uids(Characters.read_file(_path))
+	var characters := Characters.read_file(_path)
+	assert_bool(characters.replace_invalid_uids()).is_true()
+	var uids := _get_uids(characters)
 	assert_int(uids[0]).is_equal(ResourceUID.text_to_id(uid))
 	assert_int(uids[1]).is_not_equal(uids[0])
+
+
+func test_valid_uids_are_left_alone() -> void:
+	_characters.create()
+	_characters.create()
+	var uids := _get_uids(_characters)
+	assert_bool(_characters.replace_invalid_uids()).is_false()
+	assert_array(_get_uids(_characters)).contains_exactly(uids)
 
 
 func test_reading_back_a_written_file_keeps_names_and_order() -> void:

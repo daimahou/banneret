@@ -24,6 +24,16 @@ func test_created_and_renamed_characters_come_back_after_a_relaunch() -> void:
 	assert_array(_get_row_names(relaunched)).contains_exactly(["Aldric", "Brenna", Characters.NEW_NAME])
 
 
+func test_characters_saved_without_uids_keep_the_uids_they_are_given() -> void:
+	var file := FileAccess.open(_characters_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"characters": [{"name": "Aldric"}, {"name": "Brenna"}]}))
+	file.close()
+	_close_workstation(_open_characters_panel())
+	var uids := _get_row_uids(_open_characters_panel())
+	assert_array(uids).not_contains([ResourceUID.INVALID_ID])
+	assert_array(_get_row_uids(_open_characters_panel())).contains_exactly(uids)
+
+
 func test_a_blank_name_puts_the_old_one_back() -> void:
 	var panel := _open_characters_panel()
 	_press(panel, "%CreateButton")
@@ -201,6 +211,10 @@ func _get_rows(panel: CharactersPanel) -> Array[TreeItem]:
 
 func _get_row_names(panel: CharactersPanel) -> Array:
 	return _get_rows(panel).map(func(row: TreeItem) -> String: return row.get_text(0))
+
+
+func _get_row_uids(panel: CharactersPanel) -> Array:
+	return _get_rows(panel).map(func(row: TreeItem) -> int: return (row.get_metadata(0) as Character).uid)
 
 
 func _get_saved_names() -> Array:
