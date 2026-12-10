@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 
-const PANEL_NAMES: Array[StringName] = [&"Combat", &"Loadout", &"Shop"]
+const PANEL_NAMES: Array[StringName] = [&"Characters", &"Loadout", &"Shop"]
 
 var _library: LayoutLibrary
 var _temp_dir: DirAccess
@@ -19,49 +19,51 @@ func test_a_new_library_uses_an_unmodified_default() -> void:
 	assert_bool(_library.is_modified()).is_false()
 
 
-func test_moving_a_panel_modifies_the_layout() -> void:
-	_library.working.move_panel_beside(&"Shop", _library.working.find_group(&"Combat"), SIDE_RIGHT)
+func test_opening_a_panel_modifies_the_layout() -> void:
+	_library.working.open_panel(&"Shop", _library.working.find_group(&"Characters"))
 	assert_bool(_library.is_modified()).is_true()
 
 
 func test_switching_tabs_or_maximising_does_not_modify_the_layout() -> void:
-	var loadout_group := _library.working.find_group(&"Loadout")
-	loadout_group.current_tab = 1
-	_library.working.toggle_maximised(loadout_group)
+	_library.working.open_panel(&"Shop", _library.working.find_group(&"Characters"))
+	_library.save_as("Mine")
+	var group := _library.working.find_group(&"Shop")
+	group.current_tab = 0
+	_library.working.toggle_maximised(group)
 	assert_bool(_library.is_modified()).is_false()
 
 
 func test_choosing_a_layout_drops_unsaved_changes() -> void:
-	_library.working.close_panel(&"Combat")
+	_library.working.close_panel(&"Characters")
 	_library.choose(DockPresets.DEFAULT_NAME)
-	assert_object(_library.working.find_group(&"Combat")).is_not_null()
+	assert_object(_library.working.find_group(&"Characters")).is_not_null()
 
 
 func test_a_preset_cannot_be_saved_over_or_deleted() -> void:
-	_library.working.close_panel(&"Combat")
+	_library.working.close_panel(&"Characters")
 	_library.save()
 	_library.delete_layout(DockPresets.DEFAULT_NAME)
 	_library.choose(DockPresets.DEFAULT_NAME)
-	assert_object(_library.working.find_group(&"Combat")).is_not_null()
+	assert_object(_library.working.find_group(&"Characters")).is_not_null()
 	assert_array(_library.get_names()).contains_exactly([DockPresets.DEFAULT_NAME])
 
 
 func test_save_as_keeps_the_changes_under_a_new_current_name() -> void:
-	_library.working.close_panel(&"Combat")
+	_library.working.close_panel(&"Characters")
 	_library.save_as("Mine")
 	assert_str(_library.current_name).is_equal("Mine")
 	assert_bool(_library.is_modified()).is_false()
 	_library.choose("Mine")
-	assert_object(_library.working.find_group(&"Combat")).is_null()
+	assert_object(_library.working.find_group(&"Characters")).is_null()
 
 
 func test_save_stores_the_changes_in_the_current_layout() -> void:
 	_library.save_as("Mine")
-	_library.working.close_panel(&"Combat")
+	_library.working.close_panel(&"Characters")
 	_library.save()
 	_library.choose(DockPresets.DEFAULT_NAME)
 	_library.choose("Mine")
-	assert_object(_library.working.find_group(&"Combat")).is_null()
+	assert_object(_library.working.find_group(&"Characters")).is_null()
 
 
 func test_duplicates_get_unused_copy_names() -> void:
@@ -93,10 +95,13 @@ func test_deleting_the_current_layout_returns_to_default() -> void:
 
 
 func test_saved_layouts_and_the_working_state_survive_a_file_round_trip() -> void:
-	_library.working.find_group(&"Loadout").current_tab = 1
+	var characters := _library.working.find_group(&"Characters")
+	_library.working.open_panel(&"Loadout", characters)
+	_library.working.open_panel(&"Shop", characters)
+	characters.current_tab = 1
 	_library.save_as("Mine")
-	_library.working.move_panel_beside(&"Shop", _library.working.find_group(&"Combat"), SIDE_TOP)
-	_library.working.toggle_maximised(_library.working.find_group(&"Combat"))
+	_library.working.move_panel_beside(&"Shop", characters, SIDE_TOP)
+	_library.working.toggle_maximised(characters)
 	assert_int(_library.write_file(_path)).is_equal(OK)
 	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
 	assert_array(read.get_names()).contains_exactly([DockPresets.DEFAULT_NAME, "Mine"])
@@ -115,7 +120,7 @@ func test_a_missing_or_broken_file_gives_the_default() -> void:
 
 func test_loading_keeps_valid_layouts_and_uses_the_selected_baseline_when_working_is_invalid() -> void:
 	var valid := {"root": {"panels": ["Shop"]}}
-	var malformed_child := {"root": {"children": [{"panels": ["Combat"]}, "invalid"]}}
+	var malformed_child := {"root": {"children": [{"panels": ["Characters"]}, "invalid"]}}
 	var invalid_tab := {"root": {"panels": ["Shop"], "current_tab": 4}}
 	var duplicate := {"root": {"children": [{"panels": ["Shop"]}, {"panels": ["Shop"]}]}}
 	_write_data({
@@ -134,13 +139,12 @@ func test_unknown_selection_uses_the_default_layout() -> void:
 	_write_data({"current": "Missing", "working": {"root": {"panels": ["Shop"]}}})
 	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
 	assert_str(read.current_name).is_equal(DockPresets.DEFAULT_NAME)
-	assert_object(read.working.find_group(&"Combat")).is_not_null()
+	assert_object(read.working.find_group(&"Characters")).is_not_null()
 	assert_bool(read.is_modified()).is_false()
 
 
 func test_an_empty_working_layout_survives_relaunch() -> void:
-	for panel_name in PANEL_NAMES:
-		_library.working.close_panel(panel_name)
+	_library.working.close_panel(&"Characters")
 	assert_int(_library.write_file(_path)).is_equal(OK)
 	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
 	assert_array((read.working.root as DockGroup).panel_names).is_empty()

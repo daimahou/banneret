@@ -1,9 +1,12 @@
 extends Control
 
-const PANEL_NAMES: Array[StringName] = [&"Combat", &"Loadout", &"Shop"]
+const PANEL_NAMES: Array[StringName] = [&"Characters"]
+const CHARACTERS_PANEL := preload("res://characters/characters_panel.tscn")
 
 var layouts_path := "user://layouts.json"
+var characters_path := "user://characters.json"
 var _layouts: LayoutLibrary
+var _characters: Characters
 
 @onready var _dock: Dock = %Dock
 @onready var _stats_rail: Rail = %StatsRail
@@ -14,15 +17,12 @@ var _layouts: LayoutLibrary
 
 
 func _ready() -> void:
-	var panels: Dictionary[StringName, Control] = {}
-	for panel_name in PANEL_NAMES:
-		var panel := Label.new()
-		panel.name = panel_name
-		panel.text = panel_name
-		panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		panel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		panels[panel_name] = panel
+	_characters = Characters.read_file(characters_path)
+	_characters.changed.connect(_write_characters)
+	var characters_panel: CharactersPanel = CHARACTERS_PANEL.instantiate()
+	var panels: Dictionary[StringName, Control] = {&"Characters": characters_panel}
 	_dock.initialize_panels(panels)
+	characters_panel.show_characters(_characters)
 	_connect_rail(_stats_rail, _stats_rail_button)
 	_connect_rail(_inspector_rail, _inspector_rail_button)
 	_layouts = LayoutLibrary.read_file(layouts_path, PANEL_NAMES)
@@ -45,3 +45,9 @@ func _write_layouts() -> void:
 	var error := _layouts.write_file(layouts_path)
 	if error != OK:
 		push_warning("Could not save dock layouts: %s" % error_string(error))
+
+
+func _write_characters() -> void:
+	var error := _characters.write_file(characters_path)
+	if error != OK:
+		push_warning("Could not save characters: %s" % error_string(error))
