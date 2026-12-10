@@ -17,7 +17,7 @@ func _ready() -> void:
 		_write_characters()
 	_characters.changed.connect(_write_characters)
 	var panel_factories: Dictionary[StringName, Callable] = {&"Characters": _create_characters_panel}
-	_dock.initialize_panel_types(panel_factories)
+	_dock.initialize(panel_factories)
 	_connect_rail(_dock.get_rail(SIDE_LEFT), _left_rail_button)
 	_connect_rail(_dock.get_rail(SIDE_RIGHT), _right_rail_button)
 	_layouts = LayoutLibrary.read_file(layouts_path, panel_factories.keys())

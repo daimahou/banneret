@@ -24,8 +24,8 @@ var _rail_views: Dictionary[Side, Control] = {}
 @onready var _rail_splits: Dictionary[Side, SplitContainer] = {SIDE_LEFT: %LeftRailSplit, SIDE_RIGHT: %RightRailSplit}
 
 
-func initialize_panel_types(panel_factories: Dictionary[StringName, Callable]) -> void:
-	assert(_panel_layer.get_parent() == null, "The dock's panel types are initialized once.")
+func initialize(panel_factories: Dictionary[StringName, Callable]) -> void:
+	assert(_panel_layer.get_parent() == null, "The dock is initialized once.")
 	_panel_factories = panel_factories.duplicate()
 	_panel_layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_panel_layer)

@@ -77,7 +77,7 @@ func test_a_type_s_factory_is_called_once_per_new_tab() -> void:
 	var create_shop := func() -> Label:
 		created.append(_create_label("Shop"))
 		return created.back()
-	dock.initialize_panel_types({&"Shop": create_shop})
+	dock.initialize({&"Shop": create_shop})
 	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop"]}})
 	dock.apply_layout(layout)
 	var group := layout.get_center_groups()[0]
@@ -333,7 +333,7 @@ func _create_dock() -> Dock:
 	var factories: Dictionary[StringName, Callable] = {}
 	for type in PANEL_TYPES:
 		factories[type] = _create_label.bind(type)
-	dock.initialize_panel_types(factories)
+	dock.initialize(factories)
 	return dock
 
 
