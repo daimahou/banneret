@@ -171,6 +171,44 @@ func test_failed_staging_preserves_the_previous_layout_file() -> void:
 	assert_bool(read.has_layout("Unsaved")).is_false()
 
 
+func test_moving_a_tab_into_a_rail_modifies_the_layout() -> void:
+	_library.working.move_panel_into(&"Characters", _library.working.get_rail_groups(SIDE_LEFT)[0], 0)
+	assert_bool(_library.is_modified()).is_true()
+
+
+func test_rails_survive_relaunch_whether_empty_or_holding_tabs() -> void:
+	_library.save_as("Empty rails")
+	_library.working.open_panel(&"Shop", _library.working.get_rail_groups(SIDE_RIGHT)[0])
+	_library.save_as("Shop rail")
+	assert_int(_library.write_file(_path)).is_equal(OK)
+	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
+	assert_array(read.get_names()).contains_exactly([DockPresets.DEFAULT_NAME, "Empty rails", "Shop rail"])
+	assert_object(read.working.find_group(&"Shop")).is_same(read.working.get_rail_groups(SIDE_RIGHT)[0])
+	assert_bool(read.is_modified()).is_false()
+
+
+func test_loading_refuses_invalid_rails() -> void:
+	var root := {"panels": ["Characters"]}
+	_write_data({"saved": {
+		"Valid": {"root": root, "rails": {"left": {"panels": []}, "right": {"panels": ["Shop"]}}},
+		"Not a dictionary": {"root": root, "rails": "Shop"},
+		"Unknown side": {"root": root, "rails": {"top": {"panels": ["Shop"]}}},
+		"Invalid area": {"root": root, "rails": {"left": {"panels": "Shop"}}},
+		"In the centre and a rail": {"root": root, "rails": {"left": {"panels": ["Characters"]}}},
+		"In both rails": {"root": root, "rails": {"left": {"panels": ["Shop"]}, "right": {"panels": ["Shop"]}}},
+	}})
+	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
+	assert_array(read.get_names()).contains_exactly([DockPresets.DEFAULT_NAME, "Valid"])
+
+
+func test_a_removed_rail_panel_leaves_its_rail_clean() -> void:
+	var layout := {"root": {"panels": ["Shop"]}, "rails": {"left": {"panels": ["Removed"]}}}
+	_write_data({"saved": {"Mine": layout}, "current": "Mine"})
+	var read := LayoutLibrary.read_file(_path, PANEL_NAMES)
+	assert_array(read.working.get_rail_groups(SIDE_LEFT)[0].panel_names).is_empty()
+	assert_bool(read.is_modified()).is_false()
+
+
 func _write_data(data: Dictionary) -> void:
 	var file := FileAccess.open(_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))

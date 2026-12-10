@@ -6,6 +6,8 @@ signal panel_opened(panel_name: StringName)
 signal panel_closed(panel_name: StringName)
 signal maximise_toggled
 signal tab_switched
+signal rail_collapsed
+signal rail_pin_toggled(is_pinned: bool)
 
 enum Option { MAXIMISE, CLOSE }
 
@@ -16,6 +18,8 @@ var _panels: Dictionary[StringName, Control] = {}
 @onready var _open_button: MenuButton = $Column/Header/Row/OpenButton
 @onready var _options_button: MenuButton = $Column/Header/Row/OptionsButton
 @onready var _maximise_button: Button = $Column/Header/Row/MaximiseButton
+@onready var _pin_button: Button = $Column/Header/Row/PinButton
+@onready var _collapse_button: Button = $Column/Header/Row/CollapseButton
 @onready var _slot: DockPanelSlot = $Column/Slot
 
 
@@ -45,6 +49,36 @@ func add_open_menu_section(title: String, panel_names: Array[StringName]) -> voi
 	for panel_name in panel_names:
 		popup.add_item(panel_name)
 		popup.set_item_metadata(popup.item_count - 1, panel_name)
+
+
+func remove_maximise() -> void:
+	_maximise_button.hide()
+	var popup := _options_button.get_popup()
+	popup.remove_item(popup.get_item_index(Option.MAXIMISE))
+
+
+func show_rail_buttons(collapse_text: String, is_pinned: bool) -> void:
+	_collapse_button.text = collapse_text
+	_collapse_button.show()
+	_collapse_button.pressed.connect(rail_collapsed.emit)
+	_pin_button.show()
+	show_pinned(is_pinned)
+	_pin_button.toggled.connect(_toggle_rail_pin)
+
+
+func show_pinned(is_pinned: bool) -> void:
+	_pin_button.set_pressed_no_signal(is_pinned)
+	_show_pin_state(is_pinned)
+
+
+func _toggle_rail_pin(is_pinned: bool) -> void:
+	_show_pin_state(is_pinned)
+	rail_pin_toggled.emit(is_pinned)
+
+
+func _show_pin_state(is_pinned: bool) -> void:
+	_pin_button.text = "◉" if is_pinned else "○"
+	_pin_button.tooltip_text = "Unpin" if is_pinned else "Pin"
 
 
 func _add_options(is_maximised: bool) -> void:
