@@ -34,13 +34,26 @@ func test_closing_every_panel_leaves_a_group_that_can_reopen_a_panel() -> void:
 	assert_array(empty_group.panel_names).contains_exactly([&"Shop"])
 
 
-func test_opening_an_inactive_tab_selects_it_without_duplicating_it() -> void:
+func test_opening_an_inactive_tab_in_its_own_group_selects_it_without_duplicating_it() -> void:
 	var layout := _create_layout()
 	var tools := layout.find_group(&"Loadout")
-	layout.open_panel(&"Shop", layout.find_group(&"Combat"))
+	layout.open_panel(&"Shop", tools)
 	assert_object(layout.find_group(&"Shop")).is_same(tools)
 	assert_array(tools.panel_names).contains_exactly([&"Loadout", &"Shop"])
 	assert_str(tools.panel_names[tools.current_tab]).is_equal("Shop")
+
+
+func test_opening_a_tab_open_elsewhere_moves_it_into_the_group() -> void:
+	var layout := _create_layout()
+	var combat := layout.find_group(&"Combat")
+	layout.open_panel(&"Shop", combat)
+	assert_object(layout.find_group(&"Shop")).is_same(combat)
+	assert_array(combat.panel_names).contains_exactly([&"Combat", &"Shop"])
+	assert_str(combat.panel_names[combat.current_tab]).is_equal("Shop")
+	assert_array(layout.find_group(&"Loadout").panel_names).contains_exactly([&"Loadout"])
+	var right_rail := layout.get_rail_groups(SIDE_RIGHT)[0]
+	layout.open_panel(&"Shop", right_rail)
+	assert_object(layout.find_group(&"Shop")).is_same(right_rail)
 
 
 func test_rebuilding_the_dock_keeps_the_registered_panel() -> void:

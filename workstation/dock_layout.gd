@@ -147,11 +147,13 @@ func find_group(panel_name: StringName) -> DockGroup:
 
 func open_panel(panel_name: StringName, group: DockGroup) -> void:
 	var open_group := find_group(panel_name)
-	if open_group:
-		open_group.current_tab = open_group.panel_names.find(panel_name)
-		return
-	group.panel_names.append(panel_name)
-	group.current_tab = group.panel_names.size() - 1
+	if open_group == group:
+		group.current_tab = group.panel_names.find(panel_name)
+	elif open_group:
+		move_panel_into(panel_name, group, group.panel_names.size())
+	else:
+		group.panel_names.append(panel_name)
+		group.current_tab = group.panel_names.size() - 1
 
 
 func close_panel(panel_name: StringName) -> void:
