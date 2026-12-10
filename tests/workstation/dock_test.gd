@@ -44,7 +44,7 @@ func test_opening_an_inactive_tab_selects_it_without_duplicating_it() -> void:
 func test_rebuilding_the_dock_keeps_the_registered_panel() -> void:
 	var main: Control = auto_free(preload("res://main.tscn").instantiate())
 	add_child(main)
-	var dock := main.get_node("Dock") as Dock
+	var dock := main.get_node("%Dock") as Dock
 	var shop := dock.find_child("Shop", true, false) as Control
 	assert_bool(shop.is_visible_in_tree()).is_false()
 	var layout := _create_layout()
