@@ -57,27 +57,42 @@ func test_the_add_menu_lists_every_panel_type() -> void:
 
 func test_each_tab_of_a_type_gets_its_own_panel_and_closing_one_frees_only_it() -> void:
 	var dock := _create_dock()
-	var added: Array = []
-	dock.panel_added.connect(func(panel: Control) -> void: added.append(panel))
 	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop"]}})
 	dock.apply_layout(layout)
 	var group := layout.get_center_groups()[0]
 	dock._add_tab(&"Shop", group)
-	assert_int(added.size()).is_equal(2)
-	assert_array(added).contains_exactly([dock._panels[group.tabs[0]], dock._panels[group.tabs[1]]])
+	var first := dock._panels[group.tabs[0]]
+	var second := dock._panels[group.tabs[1]]
+	assert_object(first).is_not_same(second)
 	dock._close_tab(group.tabs[0])
 	await get_tree().process_frame
-	assert_bool(is_instance_valid(added[0])).is_false()
-	assert_bool((added[1] as Control).is_visible_in_tree()).is_true()
-	assert_int(added.size()).is_equal(2)
+	assert_bool(is_instance_valid(first)).is_false()
+	assert_bool(second.is_visible_in_tree()).is_true()
+
+
+func test_a_type_s_factory_is_called_once_per_new_tab() -> void:
+	var dock: Dock = auto_free(preload("res://workstation/dock.tscn").instantiate())
+	add_child(dock)
+	var created: Array[Label] = []
+	var create_shop := func() -> Label:
+		created.append(_create_label("Shop"))
+		return created.back()
+	dock.initialize_panel_types({&"Shop": create_shop})
+	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop"]}})
+	dock.apply_layout(layout)
+	var group := layout.get_center_groups()[0]
+	dock._add_tab(&"Shop", group)
+	assert_int(created.size()).is_equal(2)
+	assert_array(created).contains_exactly([dock._panels[group.tabs[0]], dock._panels[group.tabs[1]]])
+	layout.move_tab_beside(group.tabs[0], group, SIDE_RIGHT)
+	dock.apply_layout(layout)
+	assert_int(created.size()).is_equal(2)
 
 
 func test_moving_maximising_or_switching_a_tab_keeps_its_panel() -> void:
 	var dock := _create_dock()
 	var layout := _create_layout()
 	dock.apply_layout(layout)
-	var added_count: Array[int] = [0]
-	dock.panel_added.connect(func(_panel: Control) -> void: added_count[0] += 1)
 	var shop_tab := _find_tab(layout, &"Shop")
 	var shop := dock._panels[shop_tab]
 	assert_bool(shop.is_visible_in_tree()).is_false()
@@ -96,7 +111,6 @@ func test_moving_maximising_or_switching_a_tab_keeps_its_panel() -> void:
 	dock.apply_layout(layout)
 	assert_object(dock._panels[shop_tab]).is_same(shop)
 	assert_bool(shop.is_visible_in_tree()).is_true()
-	assert_int(added_count[0]).is_equal(0)
 
 
 func test_dragging_a_tab_between_the_centre_and_a_rail_keeps_its_panel() -> void:
@@ -316,16 +330,17 @@ func _header_button(group_view: DockGroupView, button_name: String) -> Button:
 func _create_dock() -> Dock:
 	var dock: Dock = auto_free(preload("res://workstation/dock.tscn").instantiate())
 	add_child(dock)
-	var scenes: Dictionary[StringName, PackedScene] = {}
+	var factories: Dictionary[StringName, Callable] = {}
 	for type in PANEL_TYPES:
-		var label := Label.new()
-		label.text = type
-		var scene := PackedScene.new()
-		scene.pack(label)
-		label.free()
-		scenes[type] = scene
-	dock.initialize_panel_types(scenes)
+		factories[type] = _create_label.bind(type)
+	dock.initialize_panel_types(factories)
 	return dock
+
+
+func _create_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
 
 
 func _resize_split(dock: Dock, offset: int) -> void:

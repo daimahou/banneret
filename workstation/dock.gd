@@ -5,12 +5,11 @@ extends MarginContainer
 
 signal maximise_toggled(is_maximised: bool)
 signal layout_changed
-signal panel_added(panel: Control)
 
 const GROUP_VIEW_SCENE := preload("res://workstation/dock_group_view.tscn")
 
 var _layout: DockLayout
-var _panel_scenes: Dictionary[StringName, PackedScene] = {}
+var _panel_factories: Dictionary[StringName, Callable] = {}
 var _panels: Dictionary[DockTab, Control] = {}
 var _panel_layer := Control.new()
 var _drop_overlay := DockDropOverlay.new()
@@ -25,9 +24,9 @@ var _rail_views: Dictionary[Side, Control] = {}
 @onready var _rail_splits: Dictionary[Side, SplitContainer] = {SIDE_LEFT: %LeftRailSplit, SIDE_RIGHT: %RightRailSplit}
 
 
-func initialize_panel_types(panel_scenes: Dictionary[StringName, PackedScene]) -> void:
+func initialize_panel_types(panel_factories: Dictionary[StringName, Callable]) -> void:
 	assert(_panel_layer.get_parent() == null, "The dock's panel types are initialized once.")
-	_panel_scenes = panel_scenes.duplicate()
+	_panel_factories = panel_factories.duplicate()
 	_panel_layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_panel_layer)
 	add_child(_drop_overlay)
@@ -39,7 +38,7 @@ func initialize_panel_types(panel_scenes: Dictionary[StringName, PackedScene]) -
 
 
 func apply_layout(layout: DockLayout) -> void:
-	layout.keep_types(_panel_scenes.keys())
+	layout.keep_types(_panel_factories.keys())
 	_layout = layout
 	for side in _rail_splits:
 		var offset := layout.rail_widths[side] * _get_rail_offset_sign(side)
@@ -87,11 +86,10 @@ func _sync_panels() -> void:
 
 
 func _add_panel(tab: DockTab) -> void:
-	var panel: Control = _panel_scenes[tab.type].instantiate()
+	var panel: Control = _panel_factories[tab.type].call()
 	panel.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_panels[tab] = panel
 	_panel_layer.add_child(panel)
-	panel_added.emit(panel)
 
 
 func _remove_panel(tab: DockTab) -> void:
@@ -144,7 +142,7 @@ func _add_group_view(group: DockGroup, parent: Control) -> DockGroupView:
 	_add_view(group_view, group, parent)
 	group_view.show_group(group, _panels, group == _layout.maximised_group)
 	_group_views.append(group_view)
-	group_view.show_panel_types(_panel_scenes.keys())
+	group_view.show_panel_types(_panel_factories.keys())
 	group_view.panel_type_chosen.connect(_add_tab.bind(group))
 	group_view.tab_closed.connect(_close_tab)
 	group_view.maximise_toggled.connect(_toggle_maximised.bind(group))
