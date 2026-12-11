@@ -167,7 +167,16 @@ static func _is_area_data(area: Variant) -> bool:
 	var current_tab: Variant = area.get("current_tab", 0)
 	if not panels is Array or not _is_integer(current_tab) or current_tab < 0 or current_tab >= maxi(1, panels.size()):
 		return false
-	return panels.all(func(type: Variant) -> bool: return type is String and not type.is_empty())
+	return panels.all(_is_tab_entry)
+
+
+static func _is_tab_entry(entry: Variant) -> bool:
+	if entry is String:
+		return not entry.is_empty()
+	if not entry is Dictionary:
+		return false
+	var type: Variant = entry.get("type")
+	return type is String and not type.is_empty() and entry.get("settings", {}) is Dictionary
 
 
 static func _is_integer(value: Variant) -> bool:

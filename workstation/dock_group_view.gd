@@ -12,7 +12,7 @@ signal rail_pin_toggled(is_pinned: bool)
 enum Option { MAXIMISE, CLOSE }
 
 var _group: DockGroup
-var _panels: Dictionary[DockTab, Control] = {}
+var _panels: Dictionary[DockTab, DockPanel] = {}
 
 @onready var _tab_bar: TabBar = $Column/Header/Row/TabBar
 @onready var _open_button: MenuButton = $Column/Header/Row/OpenButton
@@ -23,7 +23,7 @@ var _panels: Dictionary[DockTab, Control] = {}
 @onready var _slot: DockPanelSlot = $Column/Slot
 
 
-func show_group(group: DockGroup, panels: Dictionary[DockTab, Control], is_maximised: bool) -> void:
+func show_group(group: DockGroup, panels: Dictionary[DockTab, DockPanel], is_maximised: bool) -> void:
 	_group = group
 	_panels = panels
 	for tab in group.tabs:

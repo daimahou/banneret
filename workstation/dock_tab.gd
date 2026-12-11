@@ -3,3 +3,4 @@ class_name DockTab
 extends RefCounted
 
 var type: StringName
+var settings: Dictionary = {}

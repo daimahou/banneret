@@ -10,7 +10,7 @@ const GROUP_VIEW_SCENE := preload("res://workstation/dock_group_view.tscn")
 
 var _layout: DockLayout
 var _panel_factories: Dictionary[StringName, Callable] = {}
-var _panels: Dictionary[DockTab, Control] = {}
+var _panels: Dictionary[DockTab, DockPanel] = {}
 var _panel_layer := Control.new()
 var _drop_overlay := DockDropOverlay.new()
 var _group_views: Array[DockGroupView] = []
@@ -86,10 +86,17 @@ func _sync_panels() -> void:
 
 
 func _add_panel(tab: DockTab) -> void:
-	var panel: Control = _panel_factories[tab.type].call()
+	var panel: DockPanel = _panel_factories[tab.type].call()
+	panel.apply_settings(tab.settings)
+	panel.settings_changed.connect(_store_settings.bind(tab, panel))
 	panel.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_panels[tab] = panel
 	_panel_layer.add_child(panel)
+
+
+func _store_settings(tab: DockTab, panel: DockPanel) -> void:
+	tab.settings = panel.get_settings()
+	layout_changed.emit()
 
 
 func _remove_panel(tab: DockTab) -> void:

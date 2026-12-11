@@ -105,6 +105,14 @@ func test_valid_uids_are_left_alone() -> void:
 	assert_array(_get_uids(_characters)).contains_exactly(uids)
 
 
+func test_find_returns_the_character_with_that_uid_or_null() -> void:
+	_characters.create()
+	var second := _characters.create()
+	assert_object(_characters.find(second.uid)).is_same(second)
+	assert_object(_characters.find(ResourceUID.create_id())).is_null()
+	assert_object(_characters.find(ResourceUID.INVALID_ID)).is_null()
+
+
 func test_reading_back_a_written_file_keeps_names_and_order() -> void:
 	_characters.rename(_characters.create(), "Aldric")
 	_characters.rename(_characters.create(), "Brenna")

@@ -3,6 +3,18 @@ extends GdUnitTestSuite
 const PANEL_TYPES: Array[StringName] = [&"Combat", &"Loadout", &"Shop"]
 
 
+class SettingsPanel extends DockPanel:
+	var settings: Dictionary = {}
+	var was_in_tree_when_given_settings := false
+
+	func get_settings() -> Dictionary:
+		return settings
+
+	func apply_settings(given: Dictionary) -> void:
+		settings = given
+		was_in_tree_when_given_settings = is_inside_tree()
+
+
 func test_moving_a_tab_into_a_group_selects_it_and_removes_the_empty_group() -> void:
 	var layout := _create_layout()
 	var combat := _find_tab(layout, &"Combat")
@@ -73,9 +85,9 @@ func test_each_tab_of_a_type_gets_its_own_panel_and_closing_one_frees_only_it() 
 func test_a_type_s_factory_is_called_once_per_new_tab() -> void:
 	var dock: Dock = auto_free(preload("res://workstation/dock.tscn").instantiate())
 	add_child(dock)
-	var created: Array[Label] = []
-	var create_shop := func() -> Label:
-		created.append(_create_label("Shop"))
+	var created: Array[DockPanel] = []
+	var create_shop := func() -> DockPanel:
+		created.append(SettingsPanel.new())
 		return created.back()
 	dock.initialize({&"Shop": create_shop})
 	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop"]}})
@@ -130,6 +142,48 @@ func test_dragging_a_tab_between_the_centre_and_a_rail_keeps_its_panel() -> void
 	dock._drop_tab(combat_tab, into_centre)
 	assert_object(dock._panels[combat_tab]).is_same(combat)
 	assert_bool(combat.is_visible_in_tree()).is_true()
+
+
+func test_a_new_panel_is_given_its_tab_s_settings_before_it_enters_the_tree() -> void:
+	var dock := _create_dock()
+	var shop_entry := {"type": "Shop", "settings": {"item": "Sword"}}
+	var layout := DockLayout.create_from_dictionary({"root": {"panels": [shop_entry]}})
+	dock.apply_layout(layout)
+	var panel := dock._panels[layout.get_tabs()[0]] as SettingsPanel
+	assert_dict(panel.settings).is_equal({"item": "Sword"})
+	assert_bool(panel.was_in_tree_when_given_settings).is_false()
+
+
+func test_a_panel_s_changed_settings_are_stored_in_its_tab_and_change_the_layout() -> void:
+	var dock := _create_dock()
+	var layout := _create_layout()
+	dock.apply_layout(layout)
+	var change_count: Array[int] = [0]
+	dock.layout_changed.connect(func() -> void: change_count[0] += 1)
+	var shop := _find_tab(layout, &"Shop")
+	_change_settings(dock._panels[shop], {"item": "Bow"})
+	assert_dict(shop.settings).is_equal({"item": "Bow"})
+	assert_int(change_count[0]).is_equal(1)
+
+
+func test_tabs_of_one_type_keep_their_own_settings_through_a_move_and_a_relaunch() -> void:
+	var dock := _create_dock()
+	var layout := DockLayout.create_from_dictionary({"root": {"panels": ["Shop", "Shop"]}})
+	dock.apply_layout(layout)
+	var first := layout.get_tabs()[0]
+	_change_settings(dock._panels[first], {"item": "Sword"})
+	_change_settings(dock._panels[layout.get_tabs()[1]], {"item": "Bow"})
+	var into_rail := DockDropTarget.new()
+	into_rail.group = layout.get_rail_groups(SIDE_LEFT)[0]
+	dock._drop_tab(first, into_rail)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(layout.to_dictionary()))
+	var relaunched_layout := DockLayout.create_from_dictionary(saved)
+	var relaunched := _create_dock()
+	relaunched.apply_layout(relaunched_layout)
+	var rail_tab := relaunched_layout.get_rail_groups(SIDE_LEFT)[0].tabs[0]
+	var centre_tab := relaunched_layout.get_center_groups()[0].tabs[0]
+	assert_dict((relaunched._panels[rail_tab] as SettingsPanel).settings).is_equal({"item": "Sword"})
+	assert_dict((relaunched._panels[centre_tab] as SettingsPanel).settings).is_equal({"item": "Bow"})
 
 
 func test_choosing_another_layout_replaces_every_panel() -> void:
@@ -332,15 +386,9 @@ func _create_dock() -> Dock:
 	add_child(dock)
 	var factories: Dictionary[StringName, Callable] = {}
 	for type in PANEL_TYPES:
-		factories[type] = _create_label.bind(type)
+		factories[type] = SettingsPanel.new
 	dock.initialize(factories)
 	return dock
-
-
-func _create_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	return label
 
 
 func _resize_split(dock: Dock, offset: int) -> void:
@@ -369,3 +417,8 @@ func _find_tab(layout: DockLayout, type: StringName) -> DockTab:
 
 func _get_types(group: DockGroup) -> Array:
 	return group.tabs.map(func(tab: DockTab) -> StringName: return tab.type)
+
+
+func _change_settings(panel: DockPanel, settings: Dictionary) -> void:
+	(panel as SettingsPanel).settings = settings
+	panel.settings_changed.emit()

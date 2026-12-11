@@ -16,7 +16,10 @@ func _ready() -> void:
 	if _characters.replace_invalid_uids():
 		_write_characters()
 	_characters.changed.connect(_write_characters)
-	var panel_factories: Dictionary[StringName, Callable] = {&"Characters": _create_characters_panel}
+	var panel_factories: Dictionary[StringName, Callable] = {
+		&"Characters": _create_characters_panel,
+		&"Stats": _create_stats_panel,
+	}
 	_dock.initialize(panel_factories)
 	_connect_rail(_dock.get_rail(SIDE_LEFT), _left_rail_button)
 	_connect_rail(_dock.get_rail(SIDE_RIGHT), _right_rail_button)
@@ -35,6 +38,10 @@ func _create_characters_panel() -> CharactersPanel:
 	panel.rename_requested.connect(_characters.rename)
 	panel.delete_requested.connect(_characters.delete)
 	return panel
+
+
+func _create_stats_panel() -> StatsPanel:
+	return StatsPanel.create(_characters)
 
 
 func _connect_rail(rail: Rail, open_button: Button) -> void:

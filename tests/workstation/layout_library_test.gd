@@ -35,6 +35,20 @@ func test_a_layout_with_a_repeated_type_survives_a_file_round_trip() -> void:
 	assert_bool(read.is_modified()).is_false()
 
 
+func test_tab_settings_survive_a_file_round_trip_and_never_modify_the_layout() -> void:
+	var tab := _library.working.get_tabs()[0]
+	tab.settings = {"character": "uid://abc"}
+	_library.save_as("Mine")
+	tab.settings = {"character": "uid://xyz"}
+	assert_bool(_library.is_modified()).is_false()
+	assert_int(_library.write_file(_path)).is_equal(OK)
+	var read := LayoutLibrary.read_file(_path, PANEL_TYPES)
+	assert_dict(read.working.get_tabs()[0].settings).is_equal({"character": "uid://xyz"})
+	read.choose("Mine")
+	assert_dict(read.working.get_tabs()[0].settings).is_equal({"character": "uid://abc"})
+	assert_bool(read.is_modified()).is_false()
+
+
 func test_switching_tabs_or_maximising_does_not_modify_the_layout() -> void:
 	var group := _library.working.get_groups()[0]
 	_library.working.add_tab(&"Shop", group)
@@ -136,6 +150,10 @@ func test_loading_keeps_valid_layouts_and_uses_the_selected_baseline_when_workin
 	var repeated := {"root": {"children": [{"panels": ["Shop"]}, {"panels": ["Shop"]}]}}
 	var empty_type := {"root": {"panels": [""]}}
 	var not_a_type := {"root": {"panels": [3]}}
+	var with_settings := {"root": {"panels": [{"type": "Shop", "settings": {"item": "Bow"}}]}}
+	var entry_without_type := {"root": {"panels": [{"settings": {}}]}}
+	var entry_with_empty_type := {"root": {"panels": [{"type": ""}]}}
+	var settings_not_a_dictionary := {"root": {"panels": [{"type": "Shop", "settings": "Bow"}]}}
 	_write_data({
 		"saved": {
 			"Mine": valid,
@@ -144,12 +162,17 @@ func test_loading_keeps_valid_layouts_and_uses_the_selected_baseline_when_workin
 			"Repeated": repeated,
 			"Empty type": empty_type,
 			"Not a type": not_a_type,
+			"With settings": with_settings,
+			"Entry without type": entry_without_type,
+			"Entry with empty type": entry_with_empty_type,
+			"Settings not a dictionary": settings_not_a_dictionary,
 		},
 		"current": "Mine",
 		"working": invalid_tab,
 	})
 	var read := LayoutLibrary.read_file(_path, PANEL_TYPES)
-	assert_array(read.get_names()).contains_exactly([DockPresets.DEFAULT_NAME, "Mine", "Repeated"])
+	var loaded := [DockPresets.DEFAULT_NAME, "Mine", "Repeated", "With settings"]
+	assert_array(read.get_names()).contains_exactly_in_any_order(loaded)
 	assert_str(read.current_name).is_equal("Mine")
 	assert_object(_find_tab(read.working, &"Shop")).is_not_null()
 	assert_bool(read.is_modified()).is_false()
