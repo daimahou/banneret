@@ -39,15 +39,15 @@ static func _create_area(data: Dictionary) -> DockArea:
 		area = split
 	else:
 		var group := DockGroup.new()
-		for type: String in data.get("panels", []):
-			group.tabs.append(_create_tab(StringName(type)))
+		for entry: Variant in data.get("panels", []):
+			group.tabs.append(_create_tab_from_entry(entry))
 		group.current_tab = int(data.get("current_tab", 0))
 		area = group
 	area.stretch_ratio = float(data.get("ratio", 1.0))
 	return area
 
 
-static func _get_area_data(area: DockArea, has_current_tabs: bool) -> Dictionary:
+static func _get_area_data(area: DockArea, has_tab_state: bool) -> Dictionary:
 	var data := {"ratio": area.stretch_ratio}
 	if area is DockSplit:
 		var split := area as DockSplit
@@ -55,12 +55,12 @@ static func _get_area_data(area: DockArea, has_current_tabs: bool) -> Dictionary
 		data["offsets"] = Array(split.split_offsets)
 		var children_data: Array[Dictionary] = []
 		for child in split.children:
-			children_data.append(_get_area_data(child, has_current_tabs))
+			children_data.append(_get_area_data(child, has_tab_state))
 		data["children"] = children_data
 	else:
 		var group := area as DockGroup
-		data["panels"] = group.tabs.map(func(tab: DockTab) -> String: return String(tab.type))
-		if has_current_tabs:
+		data["panels"] = group.tabs.map(_get_tab_entry.bind(has_tab_state))
+		if has_tab_state:
 			data["current_tab"] = group.current_tab
 	return data
 
@@ -103,6 +103,20 @@ static func _create_tab(type: StringName) -> DockTab:
 	return tab
 
 
+static func _create_tab_from_entry(entry: Variant) -> DockTab:
+	if entry is String:
+		return _create_tab(StringName(entry))
+	var tab := _create_tab(StringName(entry["type"]))
+	tab.settings = (entry.get("settings", {}) as Dictionary).duplicate(true)
+	return tab
+
+
+static func _get_tab_entry(tab: DockTab, has_tab_state: bool) -> Variant:
+	if not has_tab_state or tab.settings.is_empty():
+		return String(tab.type)
+	return {"type": String(tab.type), "settings": tab.settings.duplicate(true)}
+
+
 static func _add_groups(area: DockArea, groups: Array[DockGroup]) -> void:
 	if area is DockGroup:
 		groups.append(area)
@@ -121,7 +135,7 @@ func to_dictionary() -> Dictionary:
 	}
 
 
-# What a saved layout is compared on: its splits and groups, without which tabs are current or which group is maximised.
+# What a saved layout is compared on: its splits and groups, without its tabs' state or which group is maximised.
 func get_arrangement() -> Dictionary:
 	return {"root": _get_area_data(root, false), "rails": _get_rails_data(false), "rail_widths": _get_rail_widths_data()}
 
@@ -133,10 +147,10 @@ func _get_rail_widths_data() -> Dictionary:
 	return data
 
 
-func _get_rails_data(has_current_tabs: bool) -> Dictionary:
+func _get_rails_data(has_tab_state: bool) -> Dictionary:
 	var data := {}
 	for side in RAIL_KEYS:
-		data[RAIL_KEYS[side]] = _get_area_data(rail_roots[side], has_current_tabs)
+		data[RAIL_KEYS[side]] = _get_area_data(rail_roots[side], has_tab_state)
 	return data
 
 

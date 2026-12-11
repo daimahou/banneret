@@ -37,6 +37,14 @@ func get_all() -> Array[Character]:
 	return _characters.duplicate()
 
 
+# Null when no character has that UID.
+func find(uid: int) -> Character:
+	for character in _characters:
+		if character.uid == uid:
+			return character
+	return null
+
+
 func replace_invalid_uids() -> bool:
 	var valid_uids: Array[int] = []
 	var is_any_replaced := false

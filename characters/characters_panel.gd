@@ -1,5 +1,5 @@
 class_name CharactersPanel
-extends MarginContainer
+extends DockPanel
 
 signal create_requested
 signal rename_requested(character: Character, new_name: String)
